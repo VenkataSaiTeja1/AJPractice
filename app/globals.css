@@ -488,3 +488,65 @@
 ::-webkit-scrollbar { width: 8px; height: 8px; }
 ::-webkit-scrollbar-track { background: transparent; }
 ::-webkit-scrollbar-thumb { background: var(--w-slate-300); border-radius: 9999px; }
+
+/* ─── Sai and his clouds ──────────────────── */
+
+:root { --cloud: #ffffff; --cloud-back: #d3e4ef; }
+.dark { --cloud: #35566f; --cloud-back: #24425a; }
+
+.sai { overflow: visible; }
+.sai g, .sai path, .sai circle { transform-box: fill-box; }
+.sai-body { transform-origin: 50% 100%; animation: sai-breathe 2.4s ease-in-out infinite; }
+.sai-head { transform-origin: 50% 90%; animation: sai-tilt 4.8s ease-in-out infinite; }
+.sai-eyes { transform-origin: center; animation: sai-blink 3.4s infinite; }
+.sai-hat { transform-origin: 50% 90%; animation: sai-hat-slip 4.8s ease-in-out infinite; }
+.sai-bobble { transform-origin: 50% 100%; animation: sai-tilt 1.2s ease-in-out infinite; }
+.sai-scarf { transform-origin: 50% 0; animation: sai-tilt 1.8s ease-in-out infinite; }
+.sai-arm-right { transform-origin: 8% 92%; animation: sai-wave 0.7s ease-in-out infinite alternate; }
+.sai-arm-left { transform-origin: 92% 8%; }
+.sai-cheer .sai-arm-left { transform: rotate(118deg); }
+.sai-cheer .sai-body { animation: sai-jump 0.7s ease-in-out infinite; }
+
+@keyframes sai-breathe { 50% { transform: scale(1.02, 0.98); } }
+@keyframes sai-tilt { 0%, 100% { transform: rotate(-4deg); } 50% { transform: rotate(4deg); } }
+@keyframes sai-blink { 0%, 93%, 100% { transform: scaleY(1); } 96% { transform: scaleY(0.1); } }
+@keyframes sai-wave { from { transform: rotate(-12deg); } to { transform: rotate(16deg); } }
+@keyframes sai-jump { 50% { transform: translateY(-16px); } }
+/* The hat slides over his eyes, stays there, and is flicked back up */
+@keyframes sai-hat-slip {
+  0%, 42% { transform: translateY(0); }
+  54%, 74% { transform: translateY(37px) rotate(-3deg); }
+  80% { transform: translateY(-9px) rotate(4deg); }
+  86%, 100% { transform: translateY(0); }
+}
+
+.sai-enter { animation: sai-enter 0.8s cubic-bezier(0.3, 1.5, 0.5, 1) both; }
+@keyframes sai-enter { from { transform: translateY(120%); } }
+
+.sai-bubble { animation: sai-pop 0.4s cubic-bezier(0.3, 1.4, 0.5, 1) 0.25s both; }
+.sai-bubble::after {
+  content: "";
+  position: absolute;
+  left: 50%;
+  bottom: -11px;
+  width: 24px;
+  height: 24px;
+  margin-left: -12px;
+  background: inherit;
+  border-radius: 0 0 6px 0;
+  transform: rotate(45deg);
+}
+@keyframes sai-pop { from { opacity: 0; transform: translateY(18px) scale(0.85); } }
+
+.sai-cloud { position: absolute; inset-block: 0; width: 52vw; }
+.sai-cloud-left { left: 0; }
+.sai-cloud-right { right: 0; transform: scaleX(-1); }
+.sai-cloud-front, .sai-cloud-back { position: absolute; inset: 0; background: var(--cloud); will-change: transform; }
+.sai-cloud-back { background: var(--cloud-back); right: -9vh; }
+.sai-puff { position: absolute; right: -13vh; border-radius: 9999px; background: inherit; }
+.sai-clouds-close .sai-cloud-back { animation: sai-cloud-in 0.95s cubic-bezier(0.3, 0.7, 0.3, 1) both; }
+.sai-clouds-close .sai-cloud-front { animation: sai-cloud-in 1.05s cubic-bezier(0.3, 0.7, 0.3, 1) 0.12s both; }
+.sai-clouds-open .sai-cloud-front { animation: sai-cloud-out 1.05s cubic-bezier(0.6, 0, 0.7, 0.4) both; }
+.sai-clouds-open .sai-cloud-back { animation: sai-cloud-out 1.1s cubic-bezier(0.6, 0, 0.7, 0.4) 0.12s both; }
+@keyframes sai-cloud-in { from { transform: translateX(calc(-100% - 40vh)); } }
+@keyframes sai-cloud-out { to { transform: translateX(calc(-100% - 40vh)); } }

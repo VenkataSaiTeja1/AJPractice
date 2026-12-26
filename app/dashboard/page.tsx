@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import Link from 'next/link';
 import { supabase, getCurrentSession, updateLocalSession } from '@/lib/supabase';
@@ -10,6 +10,9 @@ import {
   BookOpen, ChevronRight, BarChart3, Star, RefreshCw, Key, ShieldAlert 
 } from 'lucide-react';
 import WinterBackground from '@/components/winter-background';
+import SaiCharacter from '@/components/sai-character';
+import SaiWelcome from '@/components/sai-welcome';
+import { taskHeadline, taskJoke } from '@/lib/sai-lines';
 
 const units = [1, 2, 3, 4, 5];
 
@@ -29,6 +32,12 @@ export default function StudentDashboard() {
   const [tasks, setTasks] = useState<any[]>([]);
   const [submissions, setSubmissions] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
+  const [loaded, setLoaded] = useState(false);
+
+  // Sai greets the student once per login
+  const [showSai, setShowSai] = useState(false);
+  const [saiJoke, setSaiJoke] = useState('');
+  const todayRef = useRef<HTMLDivElement>(null);
 
   // Stats
   const [stats, setStats] = useState({
@@ -152,6 +161,7 @@ export default function StudentDashboard() {
         });
       }
 
+      setLoaded(true);
     } catch (err: any) {
       console.error('Error fetching dashboard data:', err.message);
     } finally {
@@ -172,6 +182,7 @@ export default function StudentDashboard() {
     }
 
     setProfile(session);
+    setShowSai(sessionStorage.getItem('sai_greeted') !== session.id);
     fetchData(session);
   }, [router]);
 
@@ -426,12 +437,27 @@ export default function StudentDashboard() {
   }
 
   const activeMandatory = getActiveMandatoryTasks();
+  const todoToday = activeMandatory.filter(t => ['unattempted', 'failed'].includes(getTaskStatus(t.id)));
+  const today = { total: activeMandatory.length, left: todoToday.length };
   const isFirstYear = profile?.roll_number?.toUpperCase().startsWith('26FE') || profile?.year === 1;
   const section = profile ? getStudentAssignment(profile).section : '';
   const firstName = profile?.full_name?.split(' ')[0] || profile?.full_name || 'Student';
 
   return (
     <div className="flex-1 w-full bg-ground min-h-screen relative isolate overflow-hidden">
+      {showSai && loaded && (
+        <SaiWelcome
+          studentName={profile?.full_name}
+          returning={submissions.length > 0}
+          {...today}
+          onCovered={() => {
+            sessionStorage.setItem('sai_greeted', profile.id);
+            todayRef.current?.scrollIntoView({ block: 'start', behavior: 'instant' });
+          }}
+          onDone={() => setShowSai(false)}
+        />
+      )}
+
       {/* Falling snow */}
       <WinterBackground density={4} />
       <style>{`
@@ -669,6 +695,31 @@ export default function StudentDashboard() {
             <div className="mt-2 text-[10px] text-violet-600 font-mono tracking-wide">program_avg</div>
           </div>
         </div>
+
+        {/* ── Sai's reminder ──────────────────────────────────────────────────── */}
+        {loaded && (
+          <div ref={todayRef} className="flex items-end gap-4 scroll-mt-24 !mb-0">
+            <button
+              type="button"
+              onClick={() => setSaiJoke(taskJoke(today))}
+              title="Say hi to Sai"
+              className="shrink-0 cursor-pointer rounded-xl"
+            >
+              <SaiCharacter mood={today.total > 0 && today.left === 0 ? 'cheer' : 'wave'} className="h-28 w-auto" />
+            </button>
+            <div className="mb-5 flex min-w-0 flex-wrap items-center gap-x-5 gap-y-3 rounded-2xl rounded-bl-none border border-line/50 bg-panel px-5 py-3 shadow-sm">
+              <div aria-live="polite">
+                <p className="text-sm font-bold text-slate-900">{taskHeadline(today)}</p>
+                {saiJoke && <p className="mt-0.5 text-sm text-slate-600">{saiJoke}</p>}
+              </div>
+              {todoToday.length > 0 && (
+                <Link href={`/practice/${todoToday[0].id}`} className="inline-flex items-center gap-1 rounded-lg bg-primary px-4 py-2 text-sm font-semibold text-on-primary hover:bg-primary-hover">
+                  Start {todoToday[0].title} <ChevronRight className="h-4 w-4" />
+                </Link>
+              )}
+            </div>
+          </div>
+        )}
 
         {/* ── Today's Mandatory Tasks ─────────────────────────────────────────── */}
         <div className="relative bg-panel border border-line/50 rounded-2xl overflow-hidden shadow-md">

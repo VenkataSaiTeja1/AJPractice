@@ -24,6 +24,7 @@ export async function loginStudent(rollNumber: string, password: string) {
 
   if (typeof window !== 'undefined') {
     localStorage.setItem(SESSION_KEY, JSON.stringify(profile));
+    sessionStorage.removeItem('sai_greeted'); // Sai says hello after every login
   }
 
   return profile;
