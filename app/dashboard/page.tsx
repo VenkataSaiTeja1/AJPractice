@@ -4,7 +4,7 @@ import React, { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import Link from 'next/link';
 import { supabase, getCurrentSession, updateLocalSession } from '@/lib/supabase';
-import { isTaskAssignedToStudent } from '@/lib/task-assignment';
+import { getStudentAssignment, isTaskAssignedToStudent } from '@/lib/task-assignment';
 import { 
   Award, CheckCircle, Clock, XCircle, Code, HelpCircle, Server, 
   BookOpen, ChevronRight, BarChart3, Star, RefreshCw, Key, ShieldAlert 
@@ -427,7 +427,7 @@ export default function StudentDashboard() {
 
   const activeMandatory = getActiveMandatoryTasks();
   const isFirstYear = profile?.roll_number?.toUpperCase().startsWith('26FE') || profile?.year === 1;
-  const section = profile?.roll_number?.toUpperCase().includes('43') ? 'CAI' : 'CSD';
+  const section = profile ? getStudentAssignment(profile).section : '';
   const firstName = profile?.full_name?.split(' ')[0] || profile?.full_name || 'Student';
 
   return (

@@ -1,6 +1,8 @@
 import { NextResponse } from 'next/server';
 import { executeAiQuery } from '@/lib/ai-service';
 import { createClient } from '@supabase/supabase-js';
+import { fetchAll } from '@/lib/fetch-all';
+import { getStudentAssignment } from '@/lib/task-assignment';
 
 const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL!;
 const supabaseKey = process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY!;
@@ -42,25 +44,24 @@ export async function POST(req: Request) {
     }
 
     // 2. Fetch Live Database Records from Supabase
-    const [profilesRes, tasksRes, subsRes] = await Promise.all([
-      supabase.from('profiles').select('*').order('roll_number', { ascending: true }),
-      supabase.from('tasks').select('*').order('unit_number', { ascending: true }),
-      supabase.from('submissions').select(`
-        id, task_id, student_id, status, score, is_verified, submitted_at,
-        tasks:task_id(title, unit_number, type, year, section)
-      `).order('submitted_at', { ascending: false })
+    // Practice runs are left out; they would otherwise count as failed attempts.
+    const [allProfiles, allTasks, allSubmissions] = await Promise.all([
+      fetchAll(() => supabase.from('profiles').select('*').order('roll_number').order('id')),
+      fetchAll(() => supabase.from('tasks').select('*').order('unit_number').order('id')),
+      fetchAll(() => supabase
+        .from('submissions')
+        .select('id, task_id, student_id, status, score, is_verified, submitted_at')
+        .or('is_run.is.null,is_run.eq.false')
+        .order('submitted_at', { ascending: false })
+        .order('id'))
     ]);
-
-    const allProfiles = profilesRes.data || [];
-    const allTasks = tasksRes.data || [];
-    const allSubmissions = (subsRes.data || []).filter(s => !(s as any).is_run);
 
     const students = allProfiles.filter(p => p.role === 'student');
 
     // 3. Compute Aggregated Classroom Intelligence
     const totalStudents = students.length;
-    const caiStudents = students.filter(s => (s.roll_number || '').toUpperCase().includes('43'));
-    const csdStudents = students.filter(s => (s.roll_number || '').toUpperCase().includes('44'));
+    const caiStudents = students.filter(s => getStudentAssignment(s).section === 'CAI');
+    const csdStudents = students.filter(s => getStudentAssignment(s).section === 'CSD');
 
     // Student performance breakdown
     const studentPerformance = students.map(student => {
@@ -71,8 +72,7 @@ export async function POST(req: Request) {
         ? Math.round(studentSubs.reduce((acc, curr) => acc + (curr.score || 0), 0) / studentSubs.length) 
         : 0;
 
-      const roll = (student.roll_number || '').toUpperCase();
-      const section = roll.includes('43') ? 'CAI' : roll.includes('44') ? 'CSD' : (student.section || 'General');
+      const section = getStudentAssignment(student).section;
 
       return {
         rollNumber: student.roll_number || 'N/A',

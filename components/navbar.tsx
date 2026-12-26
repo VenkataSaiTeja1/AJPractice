@@ -5,6 +5,7 @@ import Link from 'next/link';
 import { useRouter, usePathname } from 'next/navigation';
 import { getCurrentSession, logoutUser } from '@/lib/supabase';
 import { LogOut, BookOpen, User, ShieldAlert, GraduationCap } from 'lucide-react';
+import { getBranchFromRoll } from '@/lib/task-assignment';
 import ThemeToggle from '@/components/theme-toggle';
 
 export default function Navbar() {
@@ -39,7 +40,7 @@ export default function Navbar() {
     if (profile.role === 'faculty') return 'Faculty';
     const roll = profile.roll_number?.toUpperCase() || '';
     if (profile.year === 1 || roll.startsWith('26FE')) {
-      const branch = roll.includes('43') || profile.section === 'CAI' ? 'CAI' : roll.includes('44') || profile.section === 'CSD' ? 'CSD' : 'C & DS';
+      const branch = getBranchFromRoll(roll) || profile.section || 'C & DS';
       return `1st Year (${branch}) · Roll: ${profile.roll_number || 'N/A'}`;
     }
     if (profile.year === 2) {

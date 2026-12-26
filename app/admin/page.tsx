@@ -6,6 +6,8 @@ import { supabase, getCurrentSession } from '@/lib/supabase';
 import { LANGUAGE_INFO, type Language } from '@/lib/language';
 import { joinFeedback, splitFeedback } from '@/lib/submission-output';
 import ProgramRuns from '@/components/program-runs';
+import { fetchAll } from '@/lib/fetch-all';
+import { getStudentAssignment, getTaskAssignment, isInSection, isTaskAssignedToStudent } from '@/lib/task-assignment';
 import { 
   Users, ClipboardList, TrendingUp, AlertTriangle, Download, 
   Search, Filter, Edit, CheckCircle, Clock, XCircle, RefreshCw, 
@@ -13,6 +15,13 @@ import {
   Sparkles, Bot, MessageSquare, Database
 } from 'lucide-react';
 import WinterBackground from '@/components/winter-background';
+
+// Is this task shown for the year and section chosen in the progress monitor?
+function isMonitorTask(task: any, year: number, section: string) {
+  const assigned = getTaskAssignment(task);
+  if (assigned.year !== year) return false;
+  return year === 3 || section === 'All' || !assigned.section || assigned.section === 'All' || assigned.section === section;
+}
 
 export default function TeacherAdminDashboard() {
   const router = useRouter();
@@ -50,7 +59,7 @@ export default function TeacherAdminDashboard() {
   const [rosterYearFilter, setRosterYearFilter] = useState<'all' | '1' | '2' | '3'>('all');
   const [rosterSectionFilter, setRosterSectionFilter] = useState<string>('all');
   const [monitorYearFilter, setMonitorYearFilter] = useState<'1' | '2' | '3'>('1');
-  const [monitorSectionFilter, setMonitorSectionFilter] = useState<string>('CAI');
+  const [monitorSectionFilter, setMonitorSectionFilter] = useState<string>('All');
 
   // Progress Monitoring tab states
   const [selectedMonitorTaskId, setSelectedMonitorTaskId] = useState<string>('');
@@ -117,6 +126,26 @@ export default function TeacherAdminDashboard() {
   });
 
   const [unitBottlenecks, setUnitBottlenecks] = useState<any[]>([]);
+  const [loadError, setLoadError] = useState('');
+  const [updatedAt, setUpdatedAt] = useState<Date | null>(null);
+  const [quizAnswers, setQuizAnswers] = useState<any[]>([]);
+  const latestFetch = React.useRef(0);
+
+  // Quiz answers are loaded only for the quiz being viewed
+  const monitoredQuizId = tasks.find(t => t.id === selectedMonitorTaskId && t.type === 'quiz')?.id;
+  useEffect(() => {
+    if (!monitoredQuizId) return;
+    let cancelled = false;
+    fetchAll(() => supabase
+      .from('submissions')
+      .select('id, task_id, submitted_content')
+      .eq('task_id', monitoredQuizId)
+      .or('is_run.is.null,is_run.eq.false')
+      .order('id'))
+      .then(rows => { if (!cancelled) setQuizAnswers(rows); })
+      .catch(err => console.error('Could not load quiz answers:', err.message));
+    return () => { cancelled = true; };
+  }, [monitoredQuizId, submissions]);
 
   // Compute incorrect selections and answers metrics for each quiz question
   const quizAnalytics = React.useMemo(() => {
@@ -125,7 +154,7 @@ export default function TeacherAdminDashboard() {
     if (!currentTask || currentTask.type !== 'quiz') return null;
 
     const questions = currentTask.metadata?.questions || [];
-    const taskSubs = submissions.filter(s => s.task_id === selectedMonitorTaskId);
+    const taskSubs = quizAnswers.filter(s => s.task_id === selectedMonitorTaskId);
 
     // Parse submitted_content for each submission
     const parsedSubmissions = taskSubs.map(sub => {
@@ -164,7 +193,7 @@ export default function TeacherAdminDashboard() {
         correctPercent
       };
     });
-  }, [selectedMonitorTaskId, tasks, submissions]);
+  }, [selectedMonitorTaskId, tasks, quizAnswers]);
 
   // Helper to format ISO to datetime-local value (YYYY-MM-DDTHH:MM)
   const formatIsoToDatetimeLocal = (isoString: string) => {
@@ -176,66 +205,50 @@ export default function TeacherAdminDashboard() {
   };
 
   const fetchAdminData = async () => {
+    const fetchId = ++latestFetch.current;
     try {
       setLoading(true);
 
-      // 1. Fetch profiles
-      const { data: dbProfiles, error: profilesError } = await supabase
-        .from('profiles')
-        .select('*')
-        .order('full_name', { ascending: true });
+      // Every list is read completely. Practice runs and program code are left out
+      // here: runs would crowd out real submissions, and code is loaded on review.
+      const [dbProfiles, dbTasks, dbSubmissions] = await Promise.all([
+        fetchAll(() => supabase.from('profiles').select('*').order('full_name').order('id')),
+        fetchAll(() => supabase.from('tasks').select('*').order('unit_number').order('id')),
+        fetchAll(() => supabase
+          .from('submissions')
+          .select('id, student_id, task_id, status, score, is_verified, is_review, submitted_at')
+          .or('is_run.is.null,is_run.eq.false')
+          .order('submitted_at', { ascending: false })
+          .order('id')),
+      ]);
+      if (fetchId !== latestFetch.current) return; // a newer refresh has started
 
-      if (profilesError) throw profilesError;
       const studentProfiles = dbProfiles.filter(p => p.role === 'student');
       setStudents(studentProfiles);
+      setTasks(dbTasks);
 
-      // 2. Fetch tasks
-      const { data: dbTasks, error: tasksError } = await supabase
-        .from('tasks')
-        .select('*')
-        .order('unit_number', { ascending: true });
-      if (tasksError) throw tasksError;
-      setTasks(dbTasks || []);
-
-      // 3. Fetch submissions (including years and types)
-      const { data: dbSubmissions, error: subsError } = await supabase
-        .from('submissions')
-        .select(`
-          *,
-          profiles:student_id(full_name, roll_number, role, year),
-          tasks:task_id(title, unit_number, type, year)
-        `)
-        .order('submitted_at', { ascending: false });
-
-      if (subsError) throw subsError;
-      
-      // Filter out run executions from general submissions logs feed to keep it clean
-      const submissionsOnly = (dbSubmissions || []).filter(s => !s.is_run);
+      const profileById = new Map(dbProfiles.map(p => [p.id, p]));
+      const taskById = new Map(dbTasks.map(t => [t.id, t]));
+      const submissionsOnly = dbSubmissions.map(s => ({
+        ...s, profiles: profileById.get(s.student_id), tasks: taskById.get(s.task_id)
+      }));
       setSubmissions(submissionsOnly);
-
-      // Set initial monitor task if not set and tasks exist
-      if (dbTasks && dbTasks.length > 0 && !selectedMonitorTaskId) {
-        setSelectedMonitorTaskId(dbTasks[0].id);
-      }
 
       // Calculate Stats
       const activeStudents = studentProfiles.length;
       const totalSubmissions = submissionsOnly.length;
       const pendingReviews = submissionsOnly.filter(s => s.status === 'pending').length;
 
-      let completionRate = 0;
-      if (activeStudents > 0 && dbTasks && dbTasks.length > 0) {
-        let totalPossibleCompletions = 0;
-        studentProfiles.forEach(student => {
-          const matchingTasksCount = (dbTasks || []).filter(t => t.year === student.year).length;
-          totalPossibleCompletions += matchingTasksCount;
-        });
-
-        const passedCount = submissionsOnly.filter(s => s.status === 'passed').length;
-        completionRate = totalPossibleCompletions > 0 
-          ? Math.round((passedCount / totalPossibleCompletions) * 100) 
-          : 0;
-      }
+      // Each student counts once per assigned task, however often they submitted
+      const passed = new Set(submissionsOnly.filter(s => s.status === 'passed').map(s => `${s.student_id}:${s.task_id}`));
+      let assignedCount = 0;
+      let passedCount = 0;
+      studentProfiles.forEach(student => dbTasks.forEach(task => {
+        if (!isTaskAssignedToStudent(task, student)) return;
+        assignedCount++;
+        if (passed.has(`${student.id}:${task.id}`)) passedCount++;
+      }));
+      const completionRate = assignedCount > 0 ? Math.round((passedCount / assignedCount) * 100) : 0;
 
       // Verification stats (for coding tasks)
       const codingSubmissions = submissionsOnly.filter(s => s.tasks && s.tasks.type === 'coding');
@@ -274,11 +287,14 @@ export default function TeacherAdminDashboard() {
         };
       });
       setUnitBottlenecks(unitStats);
+      setLoadError('');
+      setUpdatedAt(new Date());
 
     } catch (err: any) {
       console.error('Error fetching admin data:', err.message);
+      if (fetchId === latestFetch.current) setLoadError(err.message || 'Unknown error');
     } finally {
-      setLoading(false);
+      if (fetchId === latestFetch.current) setLoading(false);
     }
   };
 
@@ -297,20 +313,21 @@ export default function TeacherAdminDashboard() {
 
     setProfile(session);
     fetchAdminData();
+
+    // Keep the panel up to date while it is open
+    const refresh = () => { if (!document.hidden) fetchAdminData(); };
+    const timer = setInterval(refresh, 60_000);
+    document.addEventListener('visibilitychange', refresh);
+    return () => {
+      clearInterval(timer);
+      document.removeEventListener('visibilitychange', refresh);
+    };
   }, [router]);
 
   // Set default monitor task whenever the filter year/section shifts or tasks change
   useEffect(() => {
     const targetYr = Number(monitorYearFilter);
-    const yearTasks = tasks.filter(t => {
-      const tYear = t.metadata?.year || t.year;
-      const tSec = t.metadata?.section || t.section;
-      if (tYear !== targetYr) return false;
-      if (targetYr === 1 || targetYr === 2) {
-        return tSec === monitorSectionFilter || tSec === 'All' || !tSec;
-      }
-      return true;
-    });
+    const yearTasks = tasks.filter(t => isMonitorTask(t, targetYr, monitorSectionFilter));
 
     if (yearTasks.length > 0) {
       const matches = yearTasks.some(t => t.id === selectedMonitorTaskId);
@@ -335,36 +352,19 @@ export default function TeacherAdminDashboard() {
     const currentTask = tasks.find(t => t.id === selectedMonitorTaskId);
     if (!currentTask) return;
 
-    const taskYear = currentTask.metadata?.year || currentTask.year;
-    const taskSection = currentTask.metadata?.section || currentTask.section;
-
-    // Filter students belonging to the target year and section of this task
-    const targetStudents = students.filter(s => {
-      const roll = (s.roll_number || '').toUpperCase();
-      const isY1 = s.year === 1 || roll.startsWith('26FE');
-      const sYear = isY1 ? 1 : (s.year || 3);
-      const sSec = isY1 ? (roll.includes('43') ? 'CAI' : 'CSD') : (s.section || 'A');
-
-      if (sYear !== taskYear) return false;
-      if (taskYear === 1 || taskYear === 2) {
-        if (taskSection && taskSection !== 'All') {
-          return sSec === taskSection;
-        }
-      }
-      return true;
-    });
-
-    // Filter submissions for this specific task
-    const taskSubs = submissions.filter(s => s.task_id === selectedMonitorTaskId);
-
-    // Group submissions by student (keep highest score or passed status)
+    // Best result per student: passed first, then waiting for review, then failed
+    const rank: { [key: string]: number } = { passed: 2, pending: 1 };
     const bestStudentSubs: { [key: string]: any } = {};
-    taskSubs.forEach(sub => {
-      const studentId = sub.student_id;
-      if (!bestStudentSubs[studentId] || sub.status === 'passed') {
-        bestStudentSubs[studentId] = sub;
-      }
+    submissions.filter(s => s.task_id === selectedMonitorTaskId).forEach(sub => {
+      const best = bestStudentSubs[sub.student_id];
+      const diff = best ? (rank[sub.status] || 0) - (rank[best.status] || 0) || sub.score - best.score : 1;
+      if (diff > 0) bestStudentSubs[sub.student_id] = sub;
     });
+
+    // Everyone given this task in the chosen section, plus anyone else who submitted it
+    const targetStudents = students.filter(s => isTaskAssignedToStudent(currentTask, s)
+      ? isInSection(s, monitorSectionFilter)
+      : !!bestStudentSubs[s.id]);
 
     const completed: any[] = [];
     const pending: any[] = [];
@@ -382,6 +382,7 @@ export default function TeacherAdminDashboard() {
         } else if (sub.status === 'pending') {
           pending.push({
             student,
+            submission: sub,
             score: sub.score,
             submittedAt: sub.submitted_at
           });
@@ -414,7 +415,7 @@ export default function TeacherAdminDashboard() {
       total: totalCount,
       completed: completedCount,
       attempted: attemptedCount,
-      uncompleted: totalCount - completedCount,
+      uncompleted: uncompleted.length,
       rate: completionRate
     });
 
@@ -429,9 +430,8 @@ export default function TeacherAdminDashboard() {
       setStudentPassword(student.password);
       const isFirstYear = student.roll_number?.toUpperCase().startsWith('26FE') || student.year === 1;
       setStudentYear(isFirstYear ? 1 : (student.year || 3));
-      const section = isFirstYear 
-        ? (student.roll_number?.toUpperCase().includes('43') ? 'CAI' : 'CSD') 
-        : (student.section || 'A');
+      const known = getStudentAssignment(student).section;
+      const section = known === 'All' ? (isFirstYear ? 'CAI' : 'A') : known;
       setStudentSection(section);
     } else {
       setEditingStudent(null);
@@ -890,7 +890,13 @@ export default function TeacherAdminDashboard() {
   };
 
   // SUBMISSION REVIEW: faculty check the code and output, then approve, return or hold it
-  const handleOpenReview = (sub: any) => {
+  const handleOpenReview = async (row: any) => {
+    const { data, error } = await supabase.from('submissions').select('*').eq('id', row.id).single();
+    if (error || !data) {
+      alert(`This submission could not be opened: ${error?.message || 'not found'}`);
+      return;
+    }
+    const sub = { ...row, ...data };
     setSelectedSub(sub);
     setReviewFeedback(sub.status === 'pending' && !sub.is_review ? '' : splitFeedback(sub.feedback).message);
     setReviewMarks(sub.status === 'pending' ? 100 : sub.score || 100);
@@ -1106,7 +1112,16 @@ export default function TeacherAdminDashboard() {
             &gt; Real-time monitoring, auto-grading metrics &amp; C/DS curriculum distribution
           </p>
         </div>
-        <div className="flex items-center gap-3">
+        <div className="flex flex-wrap items-center gap-3">
+          {updatedAt && <span className="text-xs text-slate-600">Updated {updatedAt.toLocaleTimeString()}</span>}
+          <button
+            onClick={() => fetchAdminData()}
+            disabled={loading}
+            className="flex items-center gap-2 rounded-xl bg-white hover:bg-slate-50 text-slate-700 border border-slate-200 px-4 py-2.5 text-sm font-semibold cursor-pointer disabled:opacity-60"
+          >
+            <RefreshCw className={`h-4 w-4 text-slate-500 ${loading ? 'animate-spin' : ''}`} />
+            Refresh
+          </button>
           <button
             onClick={handleExportCSV}
             className="flex items-center gap-2 rounded-xl bg-white hover:bg-slate-50 text-slate-700 border border-slate-200 px-5 py-2.5 text-sm font-semibold transition-all shadow-xs hover:shadow-sm cursor-pointer"
@@ -1116,6 +1131,13 @@ export default function TeacherAdminDashboard() {
           </button>
         </div>
       </div>
+
+      {loadError && (
+        <div role="alert" className="rounded-xl border border-rose-200 bg-rose-50 p-4 text-sm text-rose-700 flex flex-wrap items-center justify-between gap-3">
+          <span>{updatedAt ? 'The latest data could not be loaded, so this page may be out of date.' : 'Student data could not be loaded.'} Check your internet connection and try again. ({loadError})</span>
+          <button type="button" onClick={() => fetchAdminData()} className="font-bold underline cursor-pointer">Try again</button>
+        </div>
+      )}
 
       {/* Tabs Selector Bar */}
       <div className="flex overflow-x-auto border-b border-slate-200 gap-3 sm:gap-6 whitespace-nowrap">
@@ -1401,8 +1423,7 @@ export default function TeacherAdminDashboard() {
                   onChange={(e) => {
                     const val = e.target.value as any;
                     setMonitorYearFilter(val);
-                    if (val === '1') setMonitorSectionFilter('CAI');
-                    else if (val === '2') setMonitorSectionFilter('A');
+                    setMonitorSectionFilter('All');
                   }}
                   className="w-full glass-input text-xs bg-slate-50 text-slate-700 cursor-pointer"
                 >
@@ -1420,6 +1441,7 @@ export default function TeacherAdminDashboard() {
                     onChange={(e) => setMonitorSectionFilter(e.target.value)}
                     className="w-full glass-input text-xs bg-slate-50 text-slate-700 cursor-pointer"
                   >
+                    <option value="All">All branches</option>
                     <option value="CAI">CAI Branch</option>
                     <option value="CSD">CSD Branch</option>
                   </select>
@@ -1434,6 +1456,7 @@ export default function TeacherAdminDashboard() {
                     onChange={(e) => setMonitorSectionFilter(e.target.value)}
                     className="w-full glass-input text-xs bg-slate-50 text-slate-700 cursor-pointer"
                   >
+                    <option value="All">All sections</option>
                     <option value="A">Section A</option>
                     <option value="B">Section B</option>
                   </select>
@@ -1447,30 +1470,14 @@ export default function TeacherAdminDashboard() {
                   onChange={(e) => setSelectedMonitorTaskId(e.target.value)}
                   className="w-full glass-input text-xs bg-slate-50 text-slate-700 cursor-pointer"
                 >
-                  {tasks.filter(t => {
-                    const tYear = t.metadata?.year || t.year;
-                    const tSec = t.metadata?.section || t.section;
-                    if (tYear !== Number(monitorYearFilter)) return false;
-                    if (monitorYearFilter === '1' || monitorYearFilter === '2') {
-                      return tSec === monitorSectionFilter || tSec === 'All' || !tSec;
-                    }
-                    return true;
-                  }).length > 0 ? (
-                    tasks.filter(t => {
-                      const tYear = t.metadata?.year || t.year;
-                      const tSec = t.metadata?.section || t.section;
-                      if (tYear !== Number(monitorYearFilter)) return false;
-                      if (monitorYearFilter === '1' || monitorYearFilter === '2') {
-                        return tSec === monitorSectionFilter || tSec === 'All' || !tSec;
-                      }
-                      return true;
-                    }).map(t => (
+                  {tasks.some(t => isMonitorTask(t, Number(monitorYearFilter), monitorSectionFilter)) ? (
+                    tasks.filter(t => isMonitorTask(t, Number(monitorYearFilter), monitorSectionFilter)).map(t => (
                     <option key={t.id} value={t.id}>
                       {t.title} ({t.type})
                     </option>
                   ))
                 ) : (
-                  <option value="">No tasks available for Year {monitorYearFilter} Sec {monitorSectionFilter}</option>
+                  <option value="">No tasks available for this year and section</option>
                 )}
               </select>
             </div>
@@ -1585,8 +1592,24 @@ export default function TeacherAdminDashboard() {
                   <span className="text-xs font-bold text-emerald-600 flex items-center gap-1.5">
                     <CheckCircle className="h-4 w-4" /> Completed Roster ({monitorCompleted.length})
                   </span>
+                  {monitorPending.length > 0 && <span className="text-xs font-bold text-amber-600">{monitorPending.length} waiting for your review</span>}
                 </div>
                 <div className="divide-y divide-slate-100 max-h-[350px] overflow-y-auto bg-slate-50/20 text-xs">
+                  {monitorPending.map(p => (
+                    <div key={p.student.id} className="p-4 flex items-center justify-between bg-amber-500/5">
+                      <div className="space-y-0.5">
+                        <p className="font-semibold text-slate-900">{p.student.full_name}</p>
+                        <p className="text-xs text-slate-600 font-mono">Roll: {p.student.roll_number}</p>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => handleOpenReview(p.submission)}
+                        className="rounded-lg border border-amber-300 bg-amber-50 hover:bg-amber-100 px-3 py-1.5 text-xs font-semibold text-amber-700 cursor-pointer"
+                      >
+                        Review now
+                      </button>
+                    </div>
+                  ))}
                   {monitorCompleted.length > 0 ? (
                     monitorCompleted.map(c => (
                       <div key={c.student.id} className="p-4 flex items-center justify-between hover:bg-slate-100/10">
@@ -1603,7 +1626,7 @@ export default function TeacherAdminDashboard() {
                       </div>
                     ))
                   ) : (
-                    <div className="p-8 text-center text-slate-500 italic">No students have completed this task yet.</div>
+                    monitorPending.length === 0 && <div className="p-8 text-center text-slate-500 italic">No students have completed this task yet.</div>
                   )}
                 </div>
               </div>
@@ -1612,28 +1635,12 @@ export default function TeacherAdminDashboard() {
               <div className="border border-slate-200 rounded-lg overflow-hidden">
                 <div className="bg-slate-100/60 px-4 py-3 border-b border-slate-200 flex justify-between items-center">
                   <span className="text-xs font-bold text-rose-600 flex items-center gap-1.5">
-                    <XCircle className="h-4 w-4" /> Not Completed Roster ({monitorUncompleted.length + monitorPending.length})
+                    <XCircle className="h-4 w-4" /> Not Completed Roster ({monitorUncompleted.length})
                   </span>
                 </div>
                 <div className="divide-y divide-slate-100 max-h-[350px] overflow-y-auto bg-slate-50/20 text-xs">
-                  {/* First display pending review users */}
-                  {monitorPending.map(p => (
-                    <div key={p.student.id} className="p-4 flex items-center justify-between hover:bg-slate-100/10 bg-amber-500/5">
-                      <div className="space-y-0.5">
-                        <p className="font-semibold text-slate-900">{p.student.full_name}</p>
-                        <p className="text-[10px] text-slate-500 font-mono">Roll: {p.student.roll_number}</p>
-                      </div>
-                      <div className="text-right space-y-0.5">
-                        <span className="inline-flex items-center gap-1 rounded bg-amber-500/10 px-2 py-0.5 text-[10px] font-bold text-amber-600 border border-amber-500/20">
-                          Awaiting Review
-                        </span>
-                        <p className="text-[9px] text-slate-500">Submitted: {new Date(p.submittedAt).toLocaleDateString()}</p>
-                      </div>
-                    </div>
-                  ))}
-                  
                   {/* Then display failed or unattempted users */}
-                  {monitorUncompleted.length > 0 || monitorPending.length > 0 ? (
+                  {monitorUncompleted.length > 0 ? (
                     monitorUncompleted.map(u => (
                       <div key={u.student.id} className="p-4 flex items-center justify-between hover:bg-slate-100/10">
                         <div className="space-y-0.5">
@@ -1650,7 +1657,7 @@ export default function TeacherAdminDashboard() {
                       </div>
                     ))
                   ) : (
-                    <div className="p-8 text-center text-slate-500 italic">All active target year students cleared this exercise!</div>
+                    <div className="p-8 text-center text-slate-500 italic">Every student here has submitted this exercise.</div>
                   )}
                 </div>
               </div>
@@ -1750,34 +1757,20 @@ export default function TeacherAdminDashboard() {
               <tbody className="divide-y divide-slate-200/80 bg-slate-50/20">
                 {(() => {
                   const filtered = students.filter(s => {
-                    const roll = (s.roll_number || '').toUpperCase();
-                    const isY1 = s.year === 1 || roll.startsWith('26FE');
-                    const sYear = isY1 ? '1' : String(s.year || '3');
-                    const sSec = isY1 ? (roll.includes('43') ? 'CAI' : 'CSD') : (s.section || 'A');
+                    const sYear = String(getStudentAssignment(s).year);
 
                     const matchYear = rosterYearFilter === 'all' || sYear === rosterYearFilter;
-                    const matchSection = (rosterYearFilter !== '1' && rosterYearFilter !== '2') || rosterSectionFilter === 'all' || sSec === rosterSectionFilter;
+                    const matchSection = (rosterYearFilter !== '1' && rosterYearFilter !== '2') || isInSection(s, rosterSectionFilter);
                     return matchYear && matchSection;
                   });
 
                   const getStudentScores = (student: any) => {
-                    const isY1 = student.year === 1 || (student.roll_number || '').toUpperCase().startsWith('26FE');
-                    const studentYear = isY1 ? 1 : (student.year || 3);
-                    const studentSection = isY1 
-                      ? ((student.roll_number || '').toUpperCase().includes('43') ? 'CAI' : 'CSD')
-                      : (student.section || 'A');
+                    const { year: studentYear, section: studentSection } = getStudentAssignment(student);
+                    const isY1 = studentYear === 1;
+                    const studentTasks = tasks.filter(t => isTaskAssignedToStudent(t, student));
 
-                    const studentTasks = tasks.filter(t => {
-                      const tYear = t.metadata?.year || t.year;
-                      const tSec = t.metadata?.section || t.section;
-                      if (tYear !== studentYear) return false;
-                      if (studentYear === 1 || studentYear === 2) {
-                        return tSec === studentSection || tSec === 'All' || !tSec;
-                      }
-                      return true;
-                    });
-
-                    const studentSubs = submissions.filter(sub => sub.student_id === student.id);
+                    // Work waiting for review does not count until it has marks
+                    const studentSubs = submissions.filter(sub => sub.student_id === student.id && !(sub.status === 'pending' && sub.tasks?.type === 'coding'));
                     const bestSubmissions: { [key: string]: any } = {};
                     studentSubs.forEach(sub => {
                       if (!bestSubmissions[sub.task_id] || sub.score > bestSubmissions[sub.task_id].score) {
