@@ -7,12 +7,14 @@ interface WinterBackgroundProps {
   landscape?: boolean;
   /** Snowflakes per 100,000 square pixels. */
   density?: number;
+  /** A full snowfall with some large, near flakes. */
+  heavy?: boolean;
 }
 
 interface Flake { x: number; y: number; r: number; speed: number; sway: number; phase: number }
 
 /** Falling snow, with mountain ridges on the entrance pages. Colours come from globals.css. */
-export default function WinterBackground({ landscape = false, density = 5 }: WinterBackgroundProps) {
+export default function WinterBackground({ landscape = false, density = 5, heavy = false }: WinterBackgroundProps) {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
 
   useEffect(() => {
@@ -32,7 +34,7 @@ export default function WinterBackground({ landscape = false, density = 5 }: Win
       ctx.clearRect(0, 0, width, height);
       ctx.fillStyle = color;
       for (const f of flakes) {
-        ctx.globalAlpha = 0.35 + (f.r / 3) * 0.6;
+        ctx.globalAlpha = Math.min(0.95, 0.35 + (f.r / 3) * 0.6);
         ctx.beginPath();
         ctx.arc(f.x + Math.sin(f.phase) * f.sway, f.y, f.r, 0, Math.PI * 2);
         ctx.fill();
@@ -60,7 +62,7 @@ export default function WinterBackground({ landscape = false, density = 5 }: Win
     };
 
     const readColor = () => {
-      color = getComputedStyle(document.documentElement).getPropertyValue('--snow').trim() || '#ffffff';
+      color = getComputedStyle(canvas).getPropertyValue('--snow').trim() || '#ffffff';
       draw();
     };
 
@@ -71,9 +73,12 @@ export default function WinterBackground({ landscape = false, density = 5 }: Win
       canvas.width = width * ratio;
       canvas.height = height * ratio;
       ctx.setTransform(ratio, 0, 0, ratio, 0, 0);
-      const count = Math.min(140, Math.round((width * height * density) / 100_000));
+      const count = heavy
+        ? Math.min(320, Math.max(90, Math.round((width * height) / 4500)))
+        : Math.min(140, Math.round((width * height * density) / 100_000));
       flakes = Array.from({ length: count }, () => {
-        const r = 0.8 + Math.random() * 2.2; // bigger flakes are nearer, so they fall faster
+        // squaring keeps most flakes small, with a few large ones up close
+        const r = heavy ? 1 + Math.random() ** 2 * 4.5 : 0.8 + Math.random() * 2.2; // bigger flakes are nearer, so they fall faster
         return { x: Math.random() * width, y: Math.random() * height, r, speed: 12 + r * 14, sway: 6 + Math.random() * 14, phase: Math.random() * 6 };
       });
       draw();
@@ -95,10 +100,10 @@ export default function WinterBackground({ landscape = false, density = 5 }: Win
       document.removeEventListener('visibilitychange', restart);
       still.removeEventListener('change', restart);
     };
-  }, [density]);
+  }, [density, heavy]);
 
   return (
-    <div className={`fixed inset-0 -z-10 overflow-hidden pointer-events-none select-none ${landscape ? 'winter-sky' : ''}`} aria-hidden="true">
+    <div className={`fixed inset-0 -z-10 overflow-hidden pointer-events-none select-none ${landscape ? 'winter-sky' : ''} ${heavy ? 'winter-heavy' : ''}`} aria-hidden="true">
       {landscape && (
         <svg className="absolute bottom-0 left-0 w-full h-[46vh] translate-y-20 overflow-visible" viewBox="0 0 1440 560" preserveAspectRatio="xMidYMax slice">
           <path fill="var(--ridge-far)" d="M0 300 L110 214 L176 256 L300 120 L372 196 L430 160 L560 282 L668 196 L742 250 L880 92 L968 188 L1030 150 L1156 270 L1262 178 L1340 232 L1440 156 V560 H0Z" />

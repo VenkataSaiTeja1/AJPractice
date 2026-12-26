@@ -413,6 +413,15 @@
 
 .winter-sky { background: linear-gradient(to bottom, var(--sky-top), var(--sky-bottom) 70%); }
 
+/* Heavy snowfall needs a deeper daytime sky so that white flakes show. */
+:root:not(.dark) .winter-heavy {
+  --snow: #ffffff;
+  --sky-top: #6fa6c7;
+  --sky-bottom: #bcd7e7;
+  --ridge-far: #8db6cd;
+  --ridge-mid: #b7d2e1;
+}
+
 /* ─── Shared pieces ───────────────────────── */
 
 @layer components {
