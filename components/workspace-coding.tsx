@@ -5,6 +5,7 @@ import { Play, Square, Send, RefreshCw, Clock, Terminal, CheckCircle2, XCircle, 
 import confetti from 'canvas-confetti';
 import { supabase } from '@/lib/supabase';
 import AiTutorDrawer from '@/components/ai-tutor-drawer';
+import RollWatermark from '@/components/roll-watermark';
 import LiveTerminal from '@/components/live-terminal';
 import { getTaskLanguage, LANGUAGE_INFO } from '@/lib/language';
 import { useLiveRun } from '@/lib/use-live-run';
@@ -418,16 +419,7 @@ export default function WorkspaceCoding({ task, studentId, onSubmitted }: Coding
           {/* Custom Text Editor Container */}
           <div className="flex-1 flex font-mono text-sm bg-slate-50/40 select-text min-h-0 relative w-full overflow-hidden">
             {/* Anti-OCR / Google Lens Roll Number Watermark Overlay */}
-            <div className="absolute inset-0 pointer-events-none select-none overflow-hidden flex flex-wrap gap-x-14 gap-y-16 items-center justify-center p-8 opacity-[0.03]">
-              {Array.from({ length: 28 }).map((_, i) => (
-                <div 
-                  key={i} 
-                  className="text-slate-900 font-extrabold text-[13px] tracking-widest font-mono rotate-[-25deg] uppercase whitespace-nowrap"
-                >
-                  {rollNumber || "STUDENT"}
-                </div>
-              ))}
-            </div>
+            <RollWatermark rollNumber={rollNumber} />
 
             {/* Gutter Line Numbers */}
             <div 
@@ -540,6 +532,7 @@ export default function WorkspaceCoding({ task, studentId, onSubmitted }: Coding
               segments={liveRun.segments}
               ahead={liveRun.ahead}
               languageName={languageInfo.name}
+              rollNumber={rollNumber}
               hasError={!!consoleError}
               onLine={liveRun.sendLine}
               onEof={liveRun.sendEof}

@@ -176,14 +176,8 @@
   --color-pine-hover: #13594a;
   --color-berry: #a92e4e;
   --color-berry-hover: #8b243f;
-  /* The program terminal is a night window in both modes */
+  /* Dimmed backdrop behind pop-up windows */
   --color-console: #0b1a29;
-  --color-console-line: #25405a;
-  --color-console-text: #d8e6ee;
-  --color-console-dim: #9bb4c5;
-  --color-console-ice: #8ed1ee;
-  --color-console-ok: #86e6cb;
-  --color-console-error: #f8a5b9;
 
   --color-slate-50: var(--w-slate-50);
   --color-slate-100: var(--w-slate-100);
