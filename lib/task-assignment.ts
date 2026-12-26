@@ -41,3 +41,10 @@ export function isInSection(profile: any, filter: string) {
   const { section } = getStudentAssignment(profile);
   return filter.toLowerCase() === 'all' || section === 'All' || section === filter;
 }
+
+/** For faculty lists: is a task given to this year and section? "All" as the section means any. */
+export function isTaskForSection(task: any, year: number, section: string) {
+  const assigned = getTaskAssignment(task);
+  if (assigned.year !== year) return false;
+  return year === 3 || section === 'All' || !assigned.section || assigned.section === 'All' || assigned.section === section;
+}

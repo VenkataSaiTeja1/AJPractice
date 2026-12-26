@@ -7,7 +7,8 @@ import { LANGUAGE_INFO, type Language } from '@/lib/language';
 import { joinFeedback, splitFeedback } from '@/lib/submission-output';
 import ProgramRuns from '@/components/program-runs';
 import { fetchAll } from '@/lib/fetch-all';
-import { getStudentAssignment, getTaskAssignment, isInSection, isTaskAssignedToStudent } from '@/lib/task-assignment';
+import AllTasksProgress from '@/components/all-tasks-progress';
+import { getStudentAssignment, isInSection, isTaskAssignedToStudent, isTaskForSection } from '@/lib/task-assignment';
 import { 
   Users, ClipboardList, TrendingUp, AlertTriangle, Download, 
   Search, Filter, Edit, CheckCircle, Clock, XCircle, RefreshCw, 
@@ -15,13 +16,6 @@ import {
   Sparkles, Bot, MessageSquare, Database
 } from 'lucide-react';
 import WinterBackground from '@/components/winter-background';
-
-// Is this task shown for the year and section chosen in the progress monitor?
-function isMonitorTask(task: any, year: number, section: string) {
-  const assigned = getTaskAssignment(task);
-  if (assigned.year !== year) return false;
-  return year === 3 || section === 'All' || !assigned.section || assigned.section === 'All' || assigned.section === section;
-}
 
 export default function TeacherAdminDashboard() {
   const router = useRouter();
@@ -127,6 +121,7 @@ export default function TeacherAdminDashboard() {
 
   const [unitBottlenecks, setUnitBottlenecks] = useState<any[]>([]);
   const [loadError, setLoadError] = useState('');
+  const [monitorView, setMonitorView] = useState<'all' | 'one'>('all');
   const [updatedAt, setUpdatedAt] = useState<Date | null>(null);
   const [quizAnswers, setQuizAnswers] = useState<any[]>([]);
   const latestFetch = React.useRef(0);
@@ -327,7 +322,7 @@ export default function TeacherAdminDashboard() {
   // Set default monitor task whenever the filter year/section shifts or tasks change
   useEffect(() => {
     const targetYr = Number(monitorYearFilter);
-    const yearTasks = tasks.filter(t => isMonitorTask(t, targetYr, monitorSectionFilter));
+    const yearTasks = tasks.filter(t => isTaskForSection(t, targetYr, monitorSectionFilter));
 
     if (yearTasks.length > 0) {
       const matches = yearTasks.some(t => t.id === selectedMonitorTaskId);
@@ -1401,10 +1396,10 @@ export default function TeacherAdminDashboard() {
           <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
             <div>
               <h3 className="text-base font-bold text-slate-900">Task Completion Progress Tracker</h3>
-              <p className="text-xs text-slate-600 font-light mt-0.5">Select target year and task below to track active student submissions and downloads.</p>
+              <p className="text-xs text-slate-600 font-light mt-0.5">{monitorView === 'all' ? 'See who has completed every task given to a branch.' : 'See who has completed one task.'}</p>
             </div>
             
-            {selectedMonitorTaskId && (
+            {monitorView === 'one' && selectedMonitorTaskId && (
               <button
                 onClick={handleExportTaskCSV}
                 className="flex items-center gap-2 rounded bg-primary hover:bg-primary-hover text-on-primary px-4 py-2 text-xs font-semibold cursor-pointer transition-all shadow"
@@ -1412,6 +1407,20 @@ export default function TeacherAdminDashboard() {
                 <Download className="h-4 w-4" /> Download Task CSV Report
               </button>
             )}
+          </div>
+
+          <div className="inline-flex rounded-lg border border-line bg-inset p-1" role="group" aria-label="Progress view">
+            {([['all', 'All tasks together'], ['one', 'One task']] as const).map(([view, label]) => (
+              <button
+                key={view}
+                type="button"
+                aria-pressed={monitorView === view}
+                onClick={() => setMonitorView(view)}
+                className={`rounded-md px-4 py-2 text-xs font-bold cursor-pointer ${monitorView === view ? 'bg-primary text-on-primary' : 'text-slate-700 hover:bg-slate-100'}`}
+              >
+                {label}
+              </button>
+            ))}
           </div>
 
           {/* Year and Task Selection Row */}
@@ -1463,15 +1472,15 @@ export default function TeacherAdminDashboard() {
                 </div>
               )}
 
-              <div className="space-y-1.5">
+              {monitorView === 'one' && <div className="space-y-1.5">
                 <label className="text-[10px] font-bold uppercase tracking-wider text-slate-600">Selected Practice Exercise</label>
                 <select
                   value={selectedMonitorTaskId}
                   onChange={(e) => setSelectedMonitorTaskId(e.target.value)}
                   className="w-full glass-input text-xs bg-slate-50 text-slate-700 cursor-pointer"
                 >
-                  {tasks.some(t => isMonitorTask(t, Number(monitorYearFilter), monitorSectionFilter)) ? (
-                    tasks.filter(t => isMonitorTask(t, Number(monitorYearFilter), monitorSectionFilter)).map(t => (
+                  {tasks.some(t => isTaskForSection(t, Number(monitorYearFilter), monitorSectionFilter)) ? (
+                    tasks.filter(t => isTaskForSection(t, Number(monitorYearFilter), monitorSectionFilter)).map(t => (
                     <option key={t.id} value={t.id}>
                       {t.title} ({t.type})
                     </option>
@@ -1480,9 +1489,21 @@ export default function TeacherAdminDashboard() {
                   <option value="">No tasks available for this year and section</option>
                 )}
               </select>
-            </div>
+            </div>}
           </div>
 
+          {monitorView === 'all' && (
+            <AllTasksProgress
+              year={Number(monitorYearFilter)}
+              section={monitorSectionFilter}
+              students={students}
+              tasks={tasks}
+              submissions={submissions}
+              onOpenSubmission={handleOpenReview}
+            />
+          )}
+
+          {monitorView === 'one' && (<>
           {/* Task Metrics row */}
           {selectedMonitorTaskId && (
             <div className="grid grid-cols-1 sm:grid-cols-5 gap-4">
@@ -1664,6 +1685,7 @@ export default function TeacherAdminDashboard() {
 
             </div>
           )}
+          </>)}
         </div>
       )}
 
