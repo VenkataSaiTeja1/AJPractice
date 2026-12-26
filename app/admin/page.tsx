@@ -4,6 +4,8 @@ import React, { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { supabase, getCurrentSession } from '@/lib/supabase';
 import { LANGUAGE_INFO, type Language } from '@/lib/language';
+import { joinFeedback, splitFeedback } from '@/lib/submission-output';
+import ProgramRuns from '@/components/program-runs';
 import { 
   Users, ClipboardList, TrendingUp, AlertTriangle, Download, 
   Search, Filter, Edit, CheckCircle, Clock, XCircle, RefreshCw, 
@@ -59,6 +61,7 @@ export default function TeacherAdminDashboard() {
 
   // Manual review modal states
   const [selectedSub, setSelectedSub] = useState<any>(null);
+  const [reviewMarks, setReviewMarks] = useState(100);
   const [reviewFeedback, setReviewFeedback] = useState('');
   const [savingReview, setSavingReview] = useState(false);
 
@@ -886,64 +889,50 @@ export default function TeacherAdminDashboard() {
     reader.readAsText(file);
   };
 
-  // SUBMISSION REVIEW GRADING ACTIONS (Verified Wipes Code / Mark For Review Retains It)
+  // SUBMISSION REVIEW: faculty check the code and output, then approve, return or hold it
   const handleOpenReview = (sub: any) => {
     setSelectedSub(sub);
-    setReviewFeedback(sub.feedback || '');
+    setReviewFeedback(sub.status === 'pending' && !sub.is_review ? '' : splitFeedback(sub.feedback).message);
+    setReviewMarks(sub.status === 'pending' ? 100 : sub.score || 100);
   };
 
-  const handleVerifySubmission = async () => {
+  const saveReview = async (action: 'approve' | 'approve_delete' | 'reject' | 'hold') => {
     if (!selectedSub) return;
+    if (action === 'approve_delete' && !window.confirm("Approve and permanently delete this student's code? You will not be able to read the code again.")) return;
     setSavingReview(true);
 
-    try {
-      // Wipes code from database (submitted_content reset to verified text) to conserve storage
-      const { error } = await supabase
-        .from('submissions')
-        .update({
-          is_verified: true,
-          is_review: false,
-          status: 'passed',
-          score: 100, // Passed verified code
-          submitted_content: '[Verified - Code Deleted to Save Storage]',
-          feedback: reviewFeedback || 'Submission manually verified. Code purged to conserve system storage.'
-        })
-        .eq('id', selectedSub.id);
-
-      if (error) throw error;
-
-      alert('Submission verified and code purged successfully!');
-      setSelectedSub(null);
-      fetchAdminData();
-    } catch (err: any) {
-      alert(`Verification failed: ${err.message}`);
-    } finally {
-      setSavingReview(false);
-    }
-  };
-
-  const handleMarkForReview = async () => {
-    if (!selectedSub) return;
-    setSavingReview(true);
+    const approved = action === 'approve' || action === 'approve_delete';
+    const defaultComment = approved ? 'Checked and approved by faculty.'
+      : action === 'reject' ? 'Your faculty checked this program. Please correct it and submit again.'
+      : 'Your faculty is still reviewing this program.';
 
     try {
       const { error } = await supabase
         .from('submissions')
         .update({
-          is_verified: false,
-          is_review: true,
-          status: 'pending',
-          feedback: reviewFeedback || 'Marked for review. Code snippet retained.'
+          is_verified: approved,
+          is_review: action === 'hold',
+          status: approved ? 'passed' : action === 'reject' ? 'failed' : 'pending',
+          ...(action === 'hold' ? {} : { score: approved ? Math.min(100, Math.max(0, Math.round(reviewMarks))) : 0 }),
+          ...(action === 'approve_delete' ? { submitted_content: '[Verified - Code Deleted to Save Storage]' } : {}),
+          // The saved program output stays with the submission
+          feedback: joinFeedback(reviewFeedback.trim() || defaultComment, splitFeedback(selectedSub.feedback).runs)
         })
         .eq('id', selectedSub.id);
 
       if (error) throw error;
 
-      alert('Submission marked for review.');
+      const res = await fetch('/api/submissions', {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ studentId: selectedSub.student_id })
+      });
+      if (!res.ok) alert("The review was saved, but the student's overall score could not be updated. It will update at their next submission.");
+
       setSelectedSub(null);
       fetchAdminData();
     } catch (err: any) {
-      alert(`Action failed: ${err.message}`);
+      alert(`The review could not be saved: ${err.message}`);
     } finally {
       setSavingReview(false);
     }
@@ -2622,14 +2611,14 @@ export default function TeacherAdminDashboard() {
         </div>
       )}
 
-      {/* MANUAL GRADING REVIEW OVERLAY MODAL (Verify & Wipe Code vs Mark For Review) */}
+      {/* REVIEW WINDOW: student's code beside its output */}
       {selectedSub && (
         <div className="fixed inset-0 z-50 bg-console/60 backdrop-blur-sm flex items-center justify-center p-4">
-          <div className="w-full max-w-3xl glass-card border border-indigo-500/20 bg-slate-50 p-6 shadow-2xl relative flex flex-col justify-between max-h-[85vh] overflow-y-auto">
+          <div className="w-full max-w-5xl glass-card p-6 relative flex flex-col justify-between max-h-[92vh] overflow-y-auto">
             <div className="space-y-4">
               <div className="flex justify-between items-start border-b border-slate-200 pb-3">
                 <div>
-                  <h2 className="text-base font-bold text-slate-900 font-sans">Verify Student Submission</h2>
+                  <h2 className="text-base font-bold text-slate-900 font-sans">Check student submission</h2>
                   <p className="text-[11px] text-slate-600 font-light mt-0.5">
                     Student: <span className="font-semibold text-slate-900">{(selectedSub.profiles || {}).full_name}</span> (Roll: {(selectedSub.profiles || {}).roll_number || 'N/A'} | Year: {(selectedSub.profiles || {}).year || 'N/A'})
                   </p>
@@ -2652,7 +2641,7 @@ export default function TeacherAdminDashboard() {
               {/* Status and score overview banner */}
               <div className="grid grid-cols-2 gap-4 bg-slate-50 p-3 rounded border border-slate-100 text-xs items-center">
                 <div>
-                  <span className="text-[9px] text-slate-500 uppercase tracking-wide font-semibold block">Auto-Grading Score</span>
+                  <span className="text-[9px] text-slate-500 uppercase tracking-wide font-semibold block">Current score</span>
                   <span className="text-lg font-extrabold text-slate-900">{selectedSub.score}%</span>
                 </div>
                 <div>
@@ -2661,8 +2650,9 @@ export default function TeacherAdminDashboard() {
                 </div>
               </div>
 
-              <div className="space-y-1.5">
-                <label className="text-[10px] font-bold uppercase tracking-wider text-slate-500">Submitted Workspace Content</label>
+              <div className={(selectedSub.tasks || {}).type === 'coding' ? 'grid grid-cols-1 lg:grid-cols-2 gap-5' : ''}>
+              <div className="space-y-1.5 min-w-0">
+                <h3 className="text-xs font-bold text-slate-800">{(selectedSub.tasks || {}).type === 'coding' ? "Student's code" : 'Submitted answer'}</h3>
                 {(selectedSub.tasks || {}).type === 'cloud_lab' ? (
                   <div className="p-4 bg-slate-50/80 rounded-lg border border-slate-100 flex items-center justify-between text-xs">
                     <span className="font-mono text-slate-700 break-all select-all">{selectedSub.submitted_content}</span>
@@ -2676,16 +2666,33 @@ export default function TeacherAdminDashboard() {
                     </a>
                   </div>
                 ) : (
-                  <pre className="p-4 bg-slate-50/80 border border-slate-100 rounded-lg font-mono text-[11px] text-emerald-600 overflow-auto max-h-[200px] select-all leading-normal whitespace-pre">
+                  <pre className="p-4 bg-inset border border-line rounded-lg font-mono text-xs text-slate-900 overflow-auto max-h-[420px] leading-relaxed whitespace-pre">
                     {selectedSub.submitted_content}
                   </pre>
                 )}
               </div>
+              {(selectedSub.tasks || {}).type === 'coding' && (
+                <div className="space-y-1.5 min-w-0">
+                  <h3 className="text-xs font-bold text-slate-800">Program output</h3>
+                  <div className="max-h-[440px] overflow-y-auto pr-1">
+                    {splitFeedback(selectedSub.feedback).runs.length > 0 ? (
+                      <ProgramRuns runs={splitFeedback(selectedSub.feedback).runs} />
+                    ) : (
+                      <p className="p-4 bg-inset border border-line rounded-lg text-xs text-slate-600 whitespace-pre-wrap break-words">
+                        {selectedSub.status === 'failed'
+                          ? splitFeedback(selectedSub.feedback).message || 'No output was saved.'
+                          : 'No output was saved. This program was submitted before outputs were recorded.'}
+                      </p>
+                    )}
+                  </div>
+                </div>
+              )}
+              </div>
 
               <div className="space-y-1.5">
-                <label className="text-[10px] font-bold uppercase tracking-wider text-slate-600">Teacher Comments & Feedback</label>
+                <label className="text-[10px] font-bold uppercase tracking-wider text-slate-600">Comment for the student</label>
                 <textarea
-                  placeholder="Provide comments or revision feedback here..."
+                  placeholder="Optional. The student can read this."
                   value={reviewFeedback}
                   onChange={(e) => setReviewFeedback(e.target.value)}
                   rows={2}
@@ -2694,35 +2701,53 @@ export default function TeacherAdminDashboard() {
               </div>
             </div>
 
-            <div className="border-t border-slate-200 pt-4 mt-6 flex justify-between items-center gap-3">
-              <div>
+            <div className="border-t border-slate-200 pt-4 mt-6 flex flex-wrap justify-between items-center gap-3">
+              <label className="flex items-center gap-2 text-xs font-semibold text-slate-700">
+                Marks out of 100
+                <input
+                  type="number"
+                  min={0}
+                  max={100}
+                  value={reviewMarks}
+                  onChange={(e) => setReviewMarks(Number(e.target.value))}
+                  className="glass-input w-20 py-1.5 text-xs"
+                />
+              </label>
+
+              <div className="flex flex-wrap items-center gap-2">
                 <button
                   type="button"
-                  onClick={handleMarkForReview}
+                  onClick={() => saveReview('hold')}
                   disabled={savingReview}
-                  className="inline-flex items-center gap-1.5 rounded border border-slate-200 bg-slate-100 hover:bg-slate-150 text-amber-600 px-4 py-2 text-xs font-semibold cursor-pointer transition-all disabled:opacity-50"
+                  className="inline-flex items-center gap-1.5 rounded-lg border border-line bg-white hover:bg-slate-100 text-slate-700 px-3.5 py-2 text-xs font-semibold cursor-pointer disabled:opacity-50"
                 >
                   <Clock className="h-4 w-4" />
-                  Mark for Review
-                </button>
-              </div>
-
-              <div className="flex items-center gap-3">
-                <button
-                  type="button"
-                  onClick={() => setSelectedSub(null)}
-                  className="rounded border border-slate-200 bg-slate-100 hover:bg-slate-150 text-slate-700 px-4 py-2 text-xs font-semibold cursor-pointer"
-                >
-                  Cancel
+                  Decide later
                 </button>
                 <button
                   type="button"
-                  onClick={handleVerifySubmission}
+                  onClick={() => saveReview('reject')}
                   disabled={savingReview}
-                  className="inline-flex items-center gap-1.5 rounded bg-pine hover:bg-pine-hover disabled:opacity-60 text-on-solid px-5 py-2 text-xs font-bold cursor-pointer transition-all shadow"
+                  className="rounded-lg border border-rose-300 bg-rose-50 hover:bg-rose-100 text-rose-700 px-3.5 py-2 text-xs font-semibold cursor-pointer disabled:opacity-50"
+                >
+                  Needs correction
+                </button>
+                <button
+                  type="button"
+                  onClick={() => saveReview('approve_delete')}
+                  disabled={savingReview}
+                  className="rounded-lg border border-line bg-white hover:bg-slate-100 text-slate-700 px-3.5 py-2 text-xs font-semibold cursor-pointer disabled:opacity-50"
+                >
+                  Approve and delete code
+                </button>
+                <button
+                  type="button"
+                  onClick={() => saveReview('approve')}
+                  disabled={savingReview}
+                  className="inline-flex items-center gap-1.5 rounded-lg bg-pine hover:bg-pine-hover disabled:opacity-60 text-on-solid px-5 py-2 text-xs font-bold cursor-pointer"
                 >
                   <Check className="h-4 w-4" />
-                  {savingReview ? 'Verifying...' : 'Verify Submission (Wipe Code)'}
+                  {savingReview ? 'Saving...' : 'Approve'}
                 </button>
               </div>
             </div>

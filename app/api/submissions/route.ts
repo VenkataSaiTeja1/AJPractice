@@ -3,6 +3,7 @@ import { supabase } from '@/lib/supabase';
 import { isTaskAssignedToStudent } from '@/lib/task-assignment';
 import { getTaskLanguage } from '@/lib/language';
 import { runOnRunner, RunnerUnavailableError } from '@/lib/runner';
+import { getGradingPlan, joinFeedback, type SavedRun } from '@/lib/submission-output';
 
 export const dynamic = 'force-dynamic';
 export const maxDuration = 60; // grading may wait for its turn on the runner
@@ -134,17 +135,13 @@ export async function POST(req: Request) {
     } else if (task.type === 'coding') {
       // Execute code via dynamic local/cloud Java bridge for all test cases
       try {
-        const metadata = task.metadata || {};
-        const testCases = metadata.testCases || [];
-        
         let allPassed = true;
         let gradingFeedback = '';
 
-        // With no test cases or expected output, just check that the program runs.
-        const isPlayground = testCases.length === 0 && !task.expected_output;
-        const casesToRun = isPlayground
-          ? [{ input: stdin || '' }]
-          : testCases.length > 0 ? testCases : [{ input: '', expected: task.expected_output || '' }];
+        // With nothing to compare against, the program is run once and its output goes to faculty.
+        const { needsReview, cases } = getGradingPlan(task);
+        const casesToRun = cases.length > 0 ? cases : [{ input: stdin || '' }];
+        const runs: SavedRun[] = [];
 
         // Compiled once; every test case runs in a single request.
         const graded = await runOnRunner(
@@ -161,10 +158,21 @@ export async function POST(req: Request) {
             const tc = casesToRun[i];
             const { stdout, stderr, code } = graded.results[i];
             const testCaseIndex = i + 1;
+            const matches = code === 0 && !stderr && normalizeString(tc.expected || '') === normalizeString(stdout);
+            // Students can read their own feedback, so hidden cases save only the result.
+            runs.push(tc.isHidden
+              ? { label: `Hidden test case #${testCaseIndex}`, output: '(Hidden from students)', passed: matches }
+              : {
+                  label: needsReview ? `Run #${testCaseIndex}` : `Test case #${testCaseIndex}`,
+                  input: tc.input || '',
+                  output: stdout,
+                  error: stderr || undefined,
+                  ...(needsReview ? {} : { expected: tc.expected || '', passed: matches }),
+                });
 
             if (code !== 0 || stderr) {
               allPassed = false;
-              if (isPlayground) {
+              if (needsReview) {
                 gradingFeedback = `Execution Error:\n${stderr || stdout}`;
               } else if (tc.isHidden) {
                 gradingFeedback = `Hidden Test Case #${testCaseIndex} Execution Error: The program crashed during execution.`;
@@ -173,10 +181,7 @@ export async function POST(req: Request) {
               }
               break;
             }
-            if (isPlayground) {
-              gradingFeedback = `Program compiled and executed successfully! (No test cases configured for this task)`;
-              break;
-            }
+            if (needsReview) continue;
 
             const expected = normalizeString(tc.expected || '');
             const actual = normalizeString(stdout);
@@ -192,15 +197,20 @@ export async function POST(req: Request) {
           }
         }
 
-        if (allPassed) {
-          status = 'passed';
-          score = 100;
-          feedback = gradingFeedback || 'All checks passed successfully!';
-        } else {
+        if (!allPassed) {
           status = 'failed';
           score = 0;
           feedback = gradingFeedback;
+        } else if (needsReview) {
+          status = 'pending';
+          score = 0;
+          feedback = 'Your program ran successfully. Your faculty will check the code and output and give marks.';
+        } else {
+          status = 'passed';
+          score = 100;
+          feedback = 'All checks passed successfully!';
         }
+        feedback = joinFeedback(feedback, runs);
 
       } catch (err: any) {
         // A busy or sleeping server must not cost a student marks.
@@ -253,6 +263,18 @@ export async function POST(req: Request) {
   }
 }
 
+// Recalculates a student's overall scores after faculty review a submission.
+export async function PATCH(req: Request) {
+  try {
+    const { studentId } = await req.json();
+    if (!studentId) return NextResponse.json({ error: 'Missing studentId' }, { status: 400 });
+    await updateStudentOverallGrades(studentId);
+    return NextResponse.json({ success: true });
+  } catch (error: any) {
+    return NextResponse.json({ error: error.message || 'Could not update scores' }, { status: 500 });
+  }
+}
+
 async function updateStudentOverallGrades(studentId: string) {
   // 1. Fetch student profile to get their target year and section
   const { data: profile, error: profileErr } = await supabase
@@ -296,6 +318,13 @@ async function updateStudentOverallGrades(studentId: string) {
     }
   });
 
+  // Work still waiting for faculty review must not pull the average down.
+  const waitingForReview = new Set(
+    (allSubmissions || [])
+      .filter(sub => sub.status === 'pending' && bestSubmissions[sub.task_id].status !== 'passed')
+      .map(sub => sub.task_id)
+  );
+
   const now = new Date();
 
   // --- QUIZ SCORE CALCULATION ---
@@ -324,7 +353,7 @@ async function updateStudentOverallGrades(studentId: string) {
     return !t.start_time || new Date(t.start_time) <= now;
   });
 
-  const attemptedCoding = scheduledCoding.filter(t => !!bestSubmissions[t.id]);
+  const attemptedCoding = scheduledCoding.filter(t => !!bestSubmissions[t.id] && !waitingForReview.has(t.id));
   const attemptedCodingCount = attemptedCoding.length;
 
   let finalCodingScore = 0;

@@ -1,13 +1,15 @@
 'use client';
 
 import React, { useState, useEffect, useRef } from 'react';
-import { Play, Square, Send, RefreshCw, Terminal, CheckCircle2, XCircle, AlertCircle, FileCode, Code2, Sparkles } from 'lucide-react';
+import { Play, Square, Send, RefreshCw, Clock, Terminal, CheckCircle2, XCircle, AlertCircle, FileCode, Code2, Sparkles } from 'lucide-react';
 import confetti from 'canvas-confetti';
 import { supabase } from '@/lib/supabase';
 import AiTutorDrawer from '@/components/ai-tutor-drawer';
 import LiveTerminal from '@/components/live-terminal';
 import { getTaskLanguage, LANGUAGE_INFO } from '@/lib/language';
 import { useLiveRun } from '@/lib/use-live-run';
+import { getGradingPlan, splitFeedback } from '@/lib/submission-output';
+import ProgramRuns from '@/components/program-runs';
 
 interface CodingProps {
   task: any;
@@ -37,6 +39,10 @@ export default function WorkspaceCoding({ task, studentId, onSubmitted }: Coding
   
   // Grading & Limits states
   const [gradeResult, setGradeResult] = useState<any>(null);
+  const graded = splitFeedback(gradeResult?.feedback);
+  const { needsReview, cases: taskCases } = getGradingPlan(task);
+  // With no test cases, the program is submitted with what the student typed in the last run.
+  const typedInput = liveRun.segments.filter((s) => s.kind === 'in').map((s) => s.text).join('');
   const [errorMessage, setErrorMessage] = useState('');
   const [executionCount, setExecutionCount] = useState(0);
   const [rollNumber, setRollNumber] = useState('');
@@ -127,7 +133,7 @@ export default function WorkspaceCoding({ task, studentId, onSubmitted }: Coding
           if (res.ok) {
             const data = await res.json();
             const last = Array.isArray(data)
-              ? data.find((s: any) => s.submitted_content && !s.is_run)
+              ? data.find((s: any) => s.submitted_content && !s.is_run && !s.submitted_content.startsWith('[Verified - Code Deleted'))
               : null;
             if (last && !cancelled) setCode(last.submitted_content);
           }
@@ -255,6 +261,12 @@ export default function WorkspaceCoding({ task, studentId, onSubmitted }: Coding
   };
 
   const handleSubmitCode = async () => {
+    const readsInput = /\b(scanf|gets|fgets|getchar|getc|input|Scanner|BufferedReader|stdin)\b/.test(code);
+    if (needsReview && taskCases.length === 0 && readsInput && !typedInput) {
+      setGradeResult(null);
+      setErrorMessage('Your program asks for input. Click "Run Code", type the input in the console, and then submit. Your faculty will see that input and the output.');
+      return;
+    }
     setSubmitting(true);
     setErrorMessage('');
     setGradeResult(null);
@@ -272,7 +284,8 @@ export default function WorkspaceCoding({ task, studentId, onSubmitted }: Coding
           studentId,
           taskId: task.id,
           submittedContent: code,
-          isRun: false
+          isRun: false,
+          stdin: typedInput
         })
       });
 
@@ -559,6 +572,16 @@ export default function WorkspaceCoding({ task, studentId, onSubmitted }: Coding
                           <p className="text-xs text-emerald-600 font-semibold">Score: {gradeResult.score} / 100</p>
                         </div>
                       </>
+                    ) : gradeResult.status === 'pending' ? (
+                      <>
+                        <div className="h-9 w-9 rounded-xl bg-amber-50 border border-amber-200 flex items-center justify-center shrink-0">
+                          <Clock className="h-5 w-5 text-amber-600" />
+                        </div>
+                        <div>
+                          <p className="text-sm font-bold text-slate-900">Submitted for faculty review</p>
+                          <p className="text-xs text-amber-700 font-semibold">Marks will appear after your faculty checks it.</p>
+                        </div>
+                      </>
                     ) : (
                       <>
                         <div className="h-9 w-9 rounded-xl bg-rose-50 border border-rose-200 flex items-center justify-center shrink-0">
@@ -567,7 +590,7 @@ export default function WorkspaceCoding({ task, studentId, onSubmitted }: Coding
                         <div>
                           <p className="text-sm font-bold text-slate-900">Verification Failed</p>
                           <div className="flex items-center gap-2 mt-0.5">
-                            <p className="text-xs text-rose-600 font-semibold">Test cases did not match expectations.</p>
+                            <p className="text-xs text-rose-600 font-semibold">{graded.message.includes('Mismatch') ? 'Test cases did not match expectations.' : 'Your program did not run successfully.'}</p>
                             <button
                               type="button"
                               onClick={() => setTriggerAiExplanation(true)}
@@ -584,7 +607,7 @@ export default function WorkspaceCoding({ task, studentId, onSubmitted }: Coding
                   
                   {/* Feedback content box */}
                   {(() => {
-                    const fb: string = gradeResult.feedback || '';
+                    const fb = graded.message;
                     const m = fb.match(/^([^\n]*Output Mismatch\.?)\n\nInput parameters:\n"([\s\S]*?)"\n\nExpected:\n"([\s\S]*?)"\n\nActual:\n"([\s\S]*)"$/);
                     if (gradeResult.status !== 'passed' && m) {
                       const [, title, inp, exp, act] = m;
@@ -616,13 +639,16 @@ export default function WorkspaceCoding({ task, studentId, onSubmitted }: Coding
                       </div>
                     );
                   })()}
+                  {gradeResult.status !== 'failed' && <ProgramRuns runs={graded.runs} />}
                 </div>
               ) : (
                 !errorMessage && (
                   <div className="text-xs text-slate-500 leading-relaxed font-light">
-                    When you click &quot;Submit Program&quot;, your code is graded against all test cases.
-                    <span className="font-semibold text-slate-700 block mt-1 mb-1">Expected Test Cases:</span>
-                    {task.metadata?.testCases && task.metadata.testCases.filter((tc: any) => !tc.isHidden).length > 0 ? (
+                    {needsReview
+                      ? 'This exercise has no automatic test cases. When you submit, your faculty checks your code and its output.'
+                      : 'When you click "Submit Program", your code is graded against all test cases.'}
+                    {!needsReview && <span className="font-semibold text-slate-700 block mt-1 mb-1">Expected Test Cases:</span>}
+                    {needsReview ? null : task.metadata?.testCases && task.metadata.testCases.filter((tc: any) => !tc.isHidden).length > 0 ? (
                       <div className="space-y-1.5 mt-1 max-h-[100px] overflow-y-auto pr-1">
                         {task.metadata.testCases
                           .filter((tc: any) => !tc.isHidden)
@@ -661,12 +687,12 @@ export default function WorkspaceCoding({ task, studentId, onSubmitted }: Coding
         language={language}
         errorOutput={consoleError}
         testFailures={(() => {
-          if (gradeResult?.status !== 'passed' && gradeResult?.feedback) {
-            const m = gradeResult.feedback.match(/^([^\n]*Output Mismatch\.?)\n\nInput parameters:\n"([\s\S]*?)"\n\nExpected:\n"([\s\S]*?)"\n\nActual:\n"([\s\S]*)"$/);
+          if (gradeResult?.status === 'failed' && gradeResult?.feedback) {
+            const m = graded.message.match(/^([^\n]*Output Mismatch\.?)\n\nInput parameters:\n"([\s\S]*?)"\n\nExpected:\n"([\s\S]*?)"\n\nActual:\n"([\s\S]*)"$/);
             if (m) {
               return [{ input: m[2], expected: m[3], actual: m[4] }];
             }
-            return [{ expected: '', actual: gradeResult.feedback }];
+            return [{ expected: '', actual: graded.message }];
           }
           return [];
         })()}

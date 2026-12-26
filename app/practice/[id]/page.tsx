@@ -6,6 +6,8 @@ import Link from 'next/link';
 import { supabase, getCurrentSession } from '@/lib/supabase';
 import { getTaskAssignment, isTaskAssignedToStudent } from '@/lib/task-assignment';
 import WorkspaceQuiz from '@/components/workspace-quiz';
+import ProgramRuns from '@/components/program-runs';
+import { getGradingPlan, splitFeedback } from '@/lib/submission-output';
 import WorkspaceCoding from '@/components/workspace-coding';
 import WorkspaceCloudLab from '@/components/workspace-cloudlab';
 import { 
@@ -226,7 +228,7 @@ export default function PracticePage({ params }: PageProps) {
             </div>
 
             {/* ── Test Cases Card ── */}
-            {task.type === 'coding' && task.metadata?.testCases && task.metadata.testCases.filter((tc: any) => !tc.isHidden).length > 0 && (
+            {task.type === 'coding' && getGradingPlan(task).cases.some((tc: any) => !tc.isHidden) && (
               <div className="bg-white rounded-xl border border-slate-200 shadow-sm overflow-hidden">
                 <div className="px-5 py-3.5 border-b border-slate-100">
                   <h4 className="text-xs font-bold uppercase tracking-wider text-slate-500">
@@ -234,7 +236,7 @@ export default function PracticePage({ params }: PageProps) {
                   </h4>
                 </div>
                 <div className="px-5 py-4 space-y-3 max-h-[300px] overflow-y-auto">
-                  {task.metadata.testCases
+                  {getGradingPlan(task).cases
                     .filter((tc: any) => !tc.isHidden)
                     .map((tc: any, idx: number) => (
                       <div
@@ -285,8 +287,9 @@ export default function PracticePage({ params }: PageProps) {
                       return (
                         <div
                           key={sub.id}
-                          className="flex items-center justify-between gap-3 rounded-lg border border-slate-200 bg-slate-50 p-3 text-xs transition-colors hover:bg-white"
+                          className="rounded-lg border border-slate-200 bg-slate-50 p-3 text-xs"
                         >
+                          <div className="flex items-center justify-between gap-3">
                           <div className="space-y-1 min-w-0">
                             <div className="flex items-center gap-1.5">
                               {getStatusIcon(sub.status)}
@@ -300,8 +303,18 @@ export default function PracticePage({ params }: PageProps) {
                             </span>
                           </div>
                           <span className="flex-shrink-0 text-xs font-bold text-slate-700 bg-white px-2.5 py-1 rounded-md border border-slate-200 shadow-sm">
-                            {sub.score}%
+                            {sub.status === 'pending' ? 'In review' : `${sub.score}%`}
                           </span>
+                          </div>
+                          {task.type === 'coding' && sub.feedback && (
+                            <details className="mt-2 border-t border-slate-200 pt-2">
+                              <summary className="cursor-pointer font-semibold text-indigo-600">Feedback and output</summary>
+                              <div className="mt-2 space-y-3">
+                                <p className="whitespace-pre-wrap break-words text-slate-700">{splitFeedback(sub.feedback).message}</p>
+                                <ProgramRuns runs={splitFeedback(sub.feedback).runs} />
+                              </div>
+                            </details>
+                          )}
                         </div>
                       );
                     })}
