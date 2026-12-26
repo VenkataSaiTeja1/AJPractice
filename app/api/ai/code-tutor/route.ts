@@ -6,6 +6,7 @@ export async function POST(req: Request) {
     const body = await req.json();
     const { 
       code = '', 
+      language = 'c',
       errorOutput = '', 
       testFailures = [], 
       question = '', 
@@ -13,7 +14,13 @@ export async function POST(req: Request) {
     } = body;
 
     // 1. Run instant rule-based diagnosis first
-    const ruleResult = analyzeCRuleBased(code, errorOutput, testFailures);
+    // (the built-in rules only understand C)
+    const isC = language !== 'python' && language !== 'java';
+    const langName = language === 'python' ? 'Python' : language === 'java' ? 'Java' : 'C';
+    const fence = isC ? 'c' : language;
+    const ruleResult = isC
+      ? analyzeCRuleBased(code, errorOutput, testFailures)
+      : { hasMatch: false, errorType: '', explanation: '', hint: '' };
 
     // Determine student's intent
     const trimmedQ = (question || '').trim().toLowerCase();
@@ -24,11 +31,11 @@ export async function POST(req: Request) {
     const isConceptOrGeneralQuestion = !isExplicitErrorRequest && !isGreeting && !isTimeComplexity;
 
     // 2. Prepare System Prompt for student pedagogy
-    const systemPrompt = `You are "VVS CodeTutor", an expert, direct, and encouraging Computer Science tutor for 1st-year C students.
+    const systemPrompt = `You are "VVS CodeTutor", an expert, direct, and encouraging Computer Science tutor for students learning ${langName}. Always answer about ${langName} and give code examples only in ${langName}.
 
 RESPONSE RULES:
 1. ANSWER THE EXACT QUESTION: Always address the student's actual question directly:
-   - If they ask "Explain about pointers": explain pointers clearly with a tiny 2-line code example.
+   - If they ask "Explain about <a concept>": explain that concept clearly with a tiny 2-line code example.
    - If they ask "What is the time complexity...": analyze the loops in their code and state Time Complexity and Space Complexity.
    - If they say "hi" or "hello": greet them warmly in 1 short sentence.
    - ONLY if they explicitly ask to fix or explain a code error/bug: use the 2-section format:
@@ -40,23 +47,23 @@ RESPONSE RULES:
     // 3. Prepare User Message
     let userPrompt = '';
     if (isGreeting) {
-      userPrompt = `Student says: "${question}". Please greet them warmly in 1 short sentence and ask what C concept or coding question they want help with today.`;
+      userPrompt = `Student says: "${question}". Please greet them warmly in 1 short sentence and ask what ${langName} concept or coding question they want help with today.`;
     } else if (isTimeComplexity) {
       userPrompt = `Student Question: "${question}"\n\n`;
       if (code) {
-        userPrompt += `Student's C Code:\n\`\`\`c\n${code}\n\`\`\`\n\n`;
+        userPrompt += `Student's ${langName} Code:\n\`\`\`${fence}\n${code}\n\`\`\`\n\n`;
       }
       userPrompt += `Please analyze the student's code and state its Time Complexity and Space Complexity with a brief 1-sentence reason. Do NOT diagnose compiler errors.`;
     } else if (isConceptOrGeneralQuestion) {
       userPrompt = `Student Question: "${question}"\n\n`;
       if (code) {
-        userPrompt += `Student's Current C Code:\n\`\`\`c\n${code}\n\`\`\`\n\n`;
+        userPrompt += `Student's Current ${langName} Code:\n\`\`\`${fence}\n${code}\n\`\`\`\n\n`;
       }
       userPrompt += `Please answer the student's question directly, clearly, and concisely (under 75 words) with a tiny code snippet if helpful. Do NOT diagnose compiler errors.`;
     } else {
       // Explicit error diagnosis request
-      userPrompt = `The student ran their C program and encountered an error. Please state the exact problem and how to fix it.\n\n`;
-      if (code) userPrompt += `Student's C Code:\n\`\`\`c\n${code}\n\`\`\`\n\n`;
+      userPrompt = `The student ran their ${langName} program and encountered an error. Please state the exact problem and how to fix it.\n\n`;
+      if (code) userPrompt += `Student's ${langName} Code:\n\`\`\`${fence}\n${code}\n\`\`\`\n\n`;
       if (errorOutput) userPrompt += `Compiler / Runtime Error Output:\n\`\`\`\n${errorOutput}\n\`\`\`\n\n`;
       if (testFailures && testFailures.length > 0) {
         userPrompt += `Failed Test Case Details:\n`;
@@ -82,14 +89,14 @@ RESPONSE RULES:
     // Fallback text if both AI providers are offline
     let fallbackText = '';
     if (isGreeting) {
-      fallbackText = `Hi! 👋 I'm your **VVS AI CodeTutor**. What C concept or error can I help you with today?`;
+      fallbackText = `Hi! 👋 I'm your **VVS AI CodeTutor**. What ${langName} concept or error can I help you with today?`;
     } else if (isTimeComplexity) {
       fallbackText = `⏱️ **Time Complexity:** O(N) — iterates through the loop N times.\n💾 **Space Complexity:** O(1) — operates in-place with fixed memory.`;
     } else if (isConceptOrGeneralQuestion) {
-      if (/pointer/i.test(question)) {
+      if (isC && /pointer/i.test(question)) {
         fallbackText = `A **pointer** is a variable that stores the memory address of another variable. You declare it using \`*\` and get an address using \`&\`:\n\`\`\`c\nint x = 10;\nint *ptr = &x; // ptr holds memory address of x\nprintf("%d", *ptr); // prints 10\n\`\`\``;
       } else {
-        fallbackText = `Here is the explanation for your question:\nIn C programming, ensure your variable declarations, data types, and loop conditions match your intended logic.`;
+        fallbackText = `Here is the explanation for your question:\nIn ${langName} programming, ensure your variable declarations, data types, and loop conditions match your intended logic.`;
       }
     } else if (ruleResult.hasMatch) {
       fallbackText = `❌ **Problem:**\n${ruleResult.explanation}\n\n💡 **How to Fix:**\n${ruleResult.hint}`;
@@ -100,7 +107,7 @@ RESPONSE RULES:
       const firstLine = errorOutput.trim().split('\n')[0];
       fallbackText = `❌ **Problem:**\n${firstLine}\n\n💡 **How to Fix:**\nInspect the line number indicated above and correct the syntax or variable declaration.`;
     } else {
-      fallbackText = `Hi! What C programming question or error can I help you fix?`;
+      fallbackText = `Hi! What ${langName} programming question or error can I help you fix?`;
     }
 
     const aiResult = await executeAiQuery(messages, systemPrompt, fallbackText);

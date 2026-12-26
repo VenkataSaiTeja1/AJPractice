@@ -1,7 +1,9 @@
 node_modules
+**/node_modules
 .next
 .git
+.kilo
 .temp_runs
 .temp_runs_c
 *.log
-.env.local
+.env*

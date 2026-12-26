@@ -30,21 +30,21 @@ export default function ThemeToggle() {
   };
 
   if (!mounted) {
-    return <div className="h-8 w-8 rounded-full border border-slate-200 dark:border-slate-800" />;
+    return <div className="h-8 w-8 rounded-full border border-slate-200" />;
   }
 
   return (
     <button
       onClick={toggleTheme}
       type="button"
-      className="flex h-9 w-9 items-center justify-center rounded-full border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-600 dark:text-amber-300 shadow-xs hover:scale-105 hover:bg-slate-50 dark:hover:bg-slate-800 transition-all duration-200 cursor-pointer"
+      className="flex h-9 w-9 items-center justify-center rounded-full border border-slate-200 bg-white text-slate-600 shadow-xs hover:scale-105 hover:bg-slate-50 transition-all duration-200 cursor-pointer"
       title={theme === 'light' ? 'Switch to Dark Mode' : 'Switch to Light Mode'}
       aria-label="Toggle dark mode"
     >
       {theme === 'light' ? (
         <Moon className="h-4 w-4 text-indigo-600 transition-transform duration-200 hover:rotate-12" />
       ) : (
-        <Sun className="h-4 w-4 text-amber-400 transition-transform duration-200 hover:rotate-45" />
+        <Sun className="h-4 w-4 text-amber-600 transition-transform duration-200 hover:rotate-45" />
       )}
     </button>
   );

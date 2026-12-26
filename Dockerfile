@@ -1,59 +1,37 @@
 # =========================================================================
-# PRODUCTION MULTI-STAGE DOCKERFILE - NODE.JS 20 + GCC + OPENJDK 17
-# Optimized for Render Free Tier (512MB RAM) with Native C and Java execution
+# CODE RUNNER FOR RENDER: C (GCC), JAVA 17 and PYTHON 3
+# The website itself runs on Vercel. This image holds only the runner, so
+# all of Render's memory is available for student programs.
 # =========================================================================
+FROM node:22-bookworm-slim
 
-# Stage 1: Dependencies installation
-FROM node:20-bookworm-slim AS deps
-WORKDIR /app
-
-COPY package.json package-lock.json* ./
-RUN npm ci
-
-# Stage 2: Application build
-FROM node:20-bookworm-slim AS builder
-WORKDIR /app
-COPY --from=deps /app/node_modules ./node_modules
-COPY . .
-
-ENV NEXT_TELEMETRY_DISABLED=1
-ENV NODE_ENV=production
-
-# Provide build-time fallback values for Supabase environment variables
-ARG NEXT_PUBLIC_SUPABASE_URL=https://oackmxxdeelyqrfxwvie.supabase.co
-ARG NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY=sb_publishable_ZOlaYAlh9OpUAARLnbwwTQ_RglUR47v
-ENV NEXT_PUBLIC_SUPABASE_URL=$NEXT_PUBLIC_SUPABASE_URL
-ENV NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY=$NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY
-
-RUN npm run build
-
-# Stage 3: Minimal runtime image with native GCC and Java compilers
-FROM node:20-bookworm-slim AS runner
-WORKDIR /app
-
-ENV NODE_ENV=production
-ENV HOSTNAME="0.0.0.0"
-ENV NEXT_TELEMETRY_DISABLED=1
-
-# Install GCC, G++, libc-dev, and OpenJDK 17 headless for local compilation
 RUN apt-get update && apt-get install -y --no-install-recommends \
     gcc \
-    g++ \
-    make \
     libc6-dev \
     openjdk-17-jdk-headless \
-    ca-certificates \
+    python3 \
+    tini \
     && rm -rf /var/lib/apt/lists/*
 
-# Create execution scratch directories for sandboxed runs with full read/write permissions
-RUN mkdir -p /app/.temp_runs /app/.temp_runs_c && chmod 777 /app/.temp_runs /app/.temp_runs_c
+WORKDIR /opt/runner
+COPY runner/package.json runner/package-lock.json ./
+RUN npm ci --omit=dev
+COPY runner/*.mjs runner/unbuffer.c ./
 
-# Copy Next.js standalone build
-COPY --from=builder /app/public ./public
-COPY --from=builder /app/.next/standalone ./
-COPY --from=builder /app/.next/static ./.next/static
+# Prepare the C helper, and a cache that makes javac start faster.
+RUN gcc -O1 -c unbuffer.c -o unbuffer.o \
+    && mkdir -p /tmp/warm && cd /tmp/warm \
+    && echo 'import java.util.*; public class Main { public static void main(String[] a) { Scanner s = new Scanner(System.in); List<Integer> l = new ArrayList<>(); for (int i = 0; i < 3; i++) l.add(i); System.out.println("ok " + l); } }' > Main.java \
+    && javac -J-XX:ArchiveClassesAtExit=/opt/runner/javac.jsa -J-XX:TieredStopAtLevel=1 -J-XX:+UseSerialGC -J-Xmx96m -J-XX:-UsePerfData -proc:none Main.java \
+    && cd / && rm -rf /tmp/warm && chmod a+r /opt/runner/javac.jsa \
+    # Student programs may write only inside their own private folder.
+    && chmod 755 /tmp /var/tmp
 
-# Render injects PORT dynamically (typically 10000 or 3000)
-EXPOSE 3000
+ENV NODE_ENV=production WORK_ROOT=/runs NODE_OPTIONS=--max-old-space-size=96
+EXPOSE 4000
 
-CMD ["node", "server.js"]
+# The runner starts as root only so that it can give every student program its
+# own unprivileged Linux user. Student code itself never runs as root.
+# tini removes finished child processes.
+ENTRYPOINT ["/usr/bin/tini", "--"]
+CMD ["node", "server.mjs"]

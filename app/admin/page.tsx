@@ -3,13 +3,14 @@
 import React, { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { supabase, getCurrentSession } from '@/lib/supabase';
+import { LANGUAGE_INFO, type Language } from '@/lib/language';
 import { 
   Users, ClipboardList, TrendingUp, AlertTriangle, Download, 
   Search, Filter, Edit, CheckCircle, Clock, XCircle, RefreshCw, 
   Send, Plus, Trash, BookOpen, Key, Check, PlusCircle, LayoutGrid, BarChart2, CheckCircle2,
   Sparkles, Bot, MessageSquare, Database
 } from 'lucide-react';
-import MatrixBackground from '@/components/matrix-background';
+import WinterBackground from '@/components/winter-background';
 
 export default function TeacherAdminDashboard() {
   const router = useRouter();
@@ -83,7 +84,7 @@ export default function TeacherAdminDashboard() {
   const [taskCloudUrl, setTaskCloudUrl] = useState('');
   const [taskYear, setTaskYear] = useState<number>(3); // Target year: 1, 2, or 3
   const [taskSection, setTaskSection] = useState<string>('All'); // Target section: A, B, or All (for 2nd year), CAI/CSD for 1st
-  const [taskLanguage, setTaskLanguage] = useState<'java' | 'c'>('c');
+  const [taskLanguage, setTaskLanguage] = useState<Language>('c');
   
   // Timings
   const [taskStartTime, setTaskStartTime] = useState('');
@@ -624,7 +625,7 @@ export default function TeacherAdminDashboard() {
         payload.cloud_ide_url = null;
         payload.metadata = { 
           testCases: codingTestCases,
-          language: taskYear === 1 ? 'c' : taskLanguage,
+          language: taskLanguage,
           year: taskYear,
           section: taskSection
         };
@@ -1067,11 +1068,11 @@ export default function TeacherAdminDashboard() {
   const getStatusBadge = (status: string) => {
     switch (status) {
       case 'passed':
-        return <span className="inline-flex items-center gap-1 rounded bg-emerald-500/10 px-2 py-0.5 text-xs font-medium text-emerald-400 border border-emerald-500/20">Passed</span>;
+        return <span className="inline-flex items-center gap-1 rounded bg-emerald-500/10 px-2 py-0.5 text-xs font-medium text-emerald-600 border border-emerald-500/20">Passed</span>;
       case 'failed':
-        return <span className="inline-flex items-center gap-1 rounded bg-rose-500/10 px-2 py-0.5 text-xs font-medium text-rose-400 border border-rose-500/20">Failed</span>;
+        return <span className="inline-flex items-center gap-1 rounded bg-rose-500/10 px-2 py-0.5 text-xs font-medium text-rose-600 border border-rose-500/20">Failed</span>;
       default:
-        return <span className="inline-flex items-center gap-1 rounded bg-amber-500/10 px-2 py-0.5 text-xs font-medium text-amber-400 border border-amber-500/20">Pending</span>;
+        return <span className="inline-flex items-center gap-1 rounded bg-amber-500/10 px-2 py-0.5 text-xs font-medium text-amber-600 border border-amber-500/20">Pending</span>;
     }
   };
 
@@ -1092,27 +1093,27 @@ export default function TeacherAdminDashboard() {
 
   return (
     <div className="admin-dashboard flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-8 space-y-8 relative overflow-hidden">
-      {/* Falling Green 0 and 1 Binary Matrix Rain */}
-      <MatrixBackground opacity={0.4} showCenterRing={false} />
+      {/* Falling snow */}
+      <WinterBackground density={3} />
       
       {/* Title Header */}
-      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 border-b border-slate-200 dark:border-slate-800 pb-5">
+      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 border-b border-slate-200 pb-5">
         <div>
           <div className="flex items-center gap-2.5 mb-1.5">
-            <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[10px] font-bold tracking-wider uppercase bg-emerald-500/10 text-emerald-400 border border-emerald-500/30">
-              <span className="h-1.5 w-1.5 rounded-full bg-emerald-400 animate-pulse" />
+            <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[10px] font-bold tracking-wider uppercase bg-emerald-500/10 text-emerald-600 border border-emerald-500/30">
+              <span className="h-1.5 w-1.5 rounded-full bg-emerald-600 animate-pulse" />
               Faculty Command Console
             </span>
-            <span className="text-[10px] font-mono text-cyan-400 border border-cyan-500/30 bg-cyan-500/10 px-2 py-0.5 rounded-full">
+            <span className="text-[10px] font-mono text-cyan-600 border border-cyan-500/30 bg-cyan-500/10 px-2 py-0.5 rounded-full">
               C &amp; DS Core Lab
             </span>
           </div>
-          <h1 className="text-2xl sm:text-3xl font-black text-slate-900 dark:text-white tracking-tight flex items-center gap-2">
-            <span className="bg-gradient-to-r from-emerald-400 via-cyan-400 to-indigo-400 bg-clip-text text-transparent">
+          <h1 className="text-2xl sm:text-3xl font-black text-slate-900 tracking-tight flex items-center gap-2">
+            <span className="text-indigo-700">
               Portal By VVS
             </span>
           </h1>
-          <p className="text-xs text-slate-500 dark:text-slate-400 mt-1 font-mono">
+          <p className="text-xs text-slate-600 mt-1 font-mono">
             &gt; Real-time monitoring, auto-grading metrics &amp; C/DS curriculum distribution
           </p>
         </div>
@@ -1164,11 +1165,11 @@ export default function TeacherAdminDashboard() {
         <button
           onClick={() => setActiveTab('ai_copilot')}
           className={`shrink-0 pb-3 text-sm font-bold border-b-2 transition-all cursor-pointer ${
-            activeTab === 'ai_copilot' ? 'border-emerald-500 text-emerald-400' : 'border-transparent text-slate-500 hover:text-slate-800 dark:hover:text-slate-200'
+            activeTab === 'ai_copilot' ? 'border-emerald-500 text-emerald-600' : 'border-transparent text-slate-500 hover:text-slate-800'
           }`}
         >
           <div className="flex items-center gap-1.5">
-            <Sparkles className="h-4 w-4 text-emerald-400 animate-pulse" />
+            <Sparkles className="h-4 w-4 text-emerald-600 animate-pulse" />
             AI Database Copilot
           </div>
         </button>
@@ -1179,53 +1180,53 @@ export default function TeacherAdminDashboard() {
         <>
           {/* Stats summary cards */}
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6">
-            <div className="glass-card p-5 border-slate-800 flex items-center gap-4">
-              <div className="h-12 w-12 rounded-xl bg-indigo-600/10 text-indigo-400 border border-indigo-500/20 flex items-center justify-center">
+            <div className="glass-card p-5 border-slate-200 flex items-center gap-4">
+              <div className="h-12 w-12 rounded-xl bg-indigo-400/10 text-indigo-600 border border-indigo-500/20 flex items-center justify-center">
                 <Users className="h-6 w-6" />
               </div>
               <div>
                 <span className="text-[10px] font-bold uppercase tracking-wider text-slate-500">Roster size</span>
-                <p className="text-2xl font-extrabold text-slate-900 dark:text-white mt-0.5">{stats.activeStudents}</p>
+                <p className="text-2xl font-extrabold text-slate-900 mt-0.5">{stats.activeStudents}</p>
               </div>
             </div>
 
-            <div className="glass-card p-5 border-slate-800 flex items-center gap-4">
-              <div className="h-12 w-12 rounded-xl bg-purple-600/10 text-purple-400 border border-purple-500/20 flex items-center justify-center">
+            <div className="glass-card p-5 border-slate-200 flex items-center gap-4">
+              <div className="h-12 w-12 rounded-xl bg-purple-400/10 text-purple-600 border border-purple-500/20 flex items-center justify-center">
                 <ClipboardList className="h-6 w-6" />
               </div>
               <div>
                 <span className="text-[10px] font-bold uppercase tracking-wider text-slate-500">Submissions Logged</span>
-                <p className="text-2xl font-extrabold text-slate-900 dark:text-white mt-0.5">{stats.totalSubmissions}</p>
+                <p className="text-2xl font-extrabold text-slate-900 mt-0.5">{stats.totalSubmissions}</p>
               </div>
             </div>
 
-            <div className="glass-card p-5 border-slate-800 flex items-center gap-4">
-              <div className="h-12 w-12 rounded-xl bg-emerald-600/10 text-emerald-400 border border-emerald-500/20 flex items-center justify-center">
+            <div className="glass-card p-5 border-slate-200 flex items-center gap-4">
+              <div className="h-12 w-12 rounded-xl bg-emerald-400/10 text-emerald-600 border border-emerald-500/20 flex items-center justify-center">
                 <TrendingUp className="h-6 w-6" />
               </div>
               <div>
                 <span className="text-[10px] font-bold uppercase tracking-wider text-slate-500">Avg Completion</span>
-                <p className="text-2xl font-extrabold text-slate-900 dark:text-white mt-0.5">{stats.completionRate}%</p>
+                <p className="text-2xl font-extrabold text-slate-900 mt-0.5">{stats.completionRate}%</p>
               </div>
             </div>
 
-            <div className="glass-card p-5 border-slate-800 flex items-center gap-4">
-              <div className="h-12 w-12 rounded-xl bg-amber-600/10 text-amber-400 border border-amber-500/20 flex items-center justify-center">
+            <div className="glass-card p-5 border-slate-200 flex items-center gap-4">
+              <div className="h-12 w-12 rounded-xl bg-amber-400/10 text-amber-600 border border-amber-500/20 flex items-center justify-center">
                 <Clock className="h-6 w-6" />
               </div>
               <div>
                 <span className="text-[10px] font-bold uppercase tracking-wider text-slate-500">Pending Reviews</span>
-                <p className="text-2xl font-extrabold text-slate-900 dark:text-white mt-0.5">{stats.pendingReviews}</p>
+                <p className="text-2xl font-extrabold text-slate-900 mt-0.5">{stats.pendingReviews}</p>
               </div>
             </div>
           </div>
 
           {/* Code Verification Review Progress Bar (storage monitoring) */}
-          <div className="glass-card p-6 border border-slate-800 space-y-3.5">
+          <div className="glass-card p-6 border border-slate-200 space-y-3.5">
             <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
               <div>
-                <h3 className="text-xs font-bold text-slate-900 dark:text-white uppercase tracking-wider flex items-center gap-1.5">
-                  <CheckCircle className="h-4 w-4 text-emerald-400" />
+                <h3 className="text-xs font-bold text-slate-900 uppercase tracking-wider flex items-center gap-1.5">
+                  <CheckCircle className="h-4 w-4 text-emerald-600" />
                   Code Verification Review Progress
                 </h3>
                 <p className="text-[11px] text-slate-500 font-light mt-0.5">
@@ -1236,7 +1237,7 @@ export default function TeacherAdminDashboard() {
                 {stats.verifiedSubmissions} / {stats.totalCodingSubmissions} Verified ({stats.inReviewProgress}%)
               </span>
             </div>
-            <div className="w-full bg-slate-900 border border-slate-800 rounded-full h-3 overflow-hidden">
+            <div className="w-full bg-slate-100 border border-slate-200 rounded-full h-3 overflow-hidden">
               <div 
                 className="bg-gradient-to-r from-emerald-500 to-indigo-500 h-3 rounded-full transition-all duration-500" 
                 style={{ width: `${stats.inReviewProgress}%` }}
@@ -1246,10 +1247,10 @@ export default function TeacherAdminDashboard() {
 
           <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
             {/* Unit Bottlenecks */}
-            <div className="lg:col-span-1 glass-card p-5 border border-slate-800 space-y-4">
+            <div className="lg:col-span-1 glass-card p-5 border border-slate-200 space-y-4">
               <div>
-                <h3 className="text-sm font-bold uppercase tracking-wider text-slate-400 flex items-center gap-2">
-                  <AlertTriangle className="h-4.5 w-4.5 text-amber-500" />
+                <h3 className="text-sm font-bold uppercase tracking-wider text-slate-600 flex items-center gap-2">
+                  <AlertTriangle className="h-4.5 w-4.5 text-amber-600" />
                   Syllabus Bottlenecks
                 </h3>
                 <p className="text-[11px] text-slate-500 leading-normal font-light mt-1">Tracks student failure rates to highlight exercises presenting blocks.</p>
@@ -1259,10 +1260,10 @@ export default function TeacherAdminDashboard() {
                 {unitBottlenecks.map(ub => (
                   <div key={ub.unit} className="space-y-1">
                     <div className="flex justify-between text-xs font-semibold">
-                      <span className="text-slate-300">Exercise Group {ub.unit}</span>
-                      <span className="text-rose-400">{ub.failRate}% Fail Rate</span>
+                      <span className="text-slate-700">Exercise Group {ub.unit}</span>
+                      <span className="text-rose-600">{ub.failRate}% Fail Rate</span>
                     </div>
-                    <div className="w-full bg-slate-900 border border-slate-800 rounded-full h-2 overflow-hidden">
+                    <div className="w-full bg-slate-100 border border-slate-200 rounded-full h-2 overflow-hidden">
                       <div 
                         className="bg-rose-500 h-2 rounded-full transition-all duration-300"
                         style={{ width: `${ub.failRate}%` }}
@@ -1278,9 +1279,9 @@ export default function TeacherAdminDashboard() {
             </div>
 
             {/* Submission logs feed */}
-            <div className="lg:col-span-2 glass-card p-5 border border-slate-800 flex flex-col justify-between">
+            <div className="lg:col-span-2 glass-card p-5 border border-slate-200 flex flex-col justify-between">
               <div className="space-y-4 flex-1">
-                <h3 className="text-sm font-bold uppercase tracking-wider text-slate-400">Live Submission Log</h3>
+                <h3 className="text-sm font-bold uppercase tracking-wider text-slate-600">Live Submission Log</h3>
                 
                 {/* Search & Filter bar */}
                 <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
@@ -1299,7 +1300,7 @@ export default function TeacherAdminDashboard() {
                     <select
                       value={statusFilter}
                       onChange={(e) => setStatusFilter(e.target.value)}
-                      className="w-full glass-input text-xs py-2 bg-slate-950 text-slate-300 cursor-pointer"
+                      className="w-full glass-input text-xs py-2 bg-slate-50 text-slate-700 cursor-pointer"
                     >
                       <option value="all">All Statuses</option>
                       <option value="passed">Passed</option>
@@ -1312,7 +1313,7 @@ export default function TeacherAdminDashboard() {
                     <select
                       value={typeFilter}
                       onChange={(e) => setTypeFilter(e.target.value)}
-                      className="w-full glass-input text-xs py-2 bg-slate-950 text-slate-300 cursor-pointer"
+                      className="w-full glass-input text-xs py-2 bg-slate-50 text-slate-700 cursor-pointer"
                     >
                       <option value="all">All Task Types</option>
                       <option value="quiz">Quizzes</option>
@@ -1322,9 +1323,9 @@ export default function TeacherAdminDashboard() {
                   </div>
                 </div>
 
-                <div className="overflow-x-auto border border-slate-900 rounded-lg max-h-[350px] overflow-y-auto">
-                  <table className="min-w-full divide-y divide-slate-800 text-left text-xs text-slate-300">
-                    <thead className="bg-slate-900/60 text-slate-400 font-bold">
+                <div className="overflow-x-auto border border-slate-100 rounded-lg max-h-[350px] overflow-y-auto">
+                  <table className="min-w-full divide-y divide-slate-200 text-left text-xs text-slate-700">
+                    <thead className="bg-slate-100/60 text-slate-600 font-bold">
                       <tr>
                         <th className="px-4 py-3">Student</th>
                         <th className="px-4 py-3">Task Details</th>
@@ -1333,26 +1334,26 @@ export default function TeacherAdminDashboard() {
                         <th className="px-4 py-3 text-right">Actions</th>
                       </tr>
                     </thead>
-                    <tbody className="divide-y divide-slate-800/80 bg-slate-950/20">
+                    <tbody className="divide-y divide-slate-200/80 bg-slate-50/20">
                       {filteredSubmissions.length > 0 ? (
                         filteredSubmissions.map((sub) => {
                           const student = sub.profiles || {};
                           const taskDetails = sub.tasks || {};
                           return (
-                            <tr key={sub.id} className="hover:bg-slate-900/20 transition-all">
+                            <tr key={sub.id} className="hover:bg-slate-100/20 transition-all">
                               <td className="px-4 py-3">
-                                <div className="font-semibold text-white">{student.full_name}</div>
+                                <div className="font-semibold text-slate-900">{student.full_name}</div>
                                 <div className="text-[10px] text-slate-500">Year {student.year} | Roll: {student.roll_number || 'N/A'}</div>
                               </td>
                               <td className="px-4 py-3">
-                                <div className="font-medium text-slate-200">{taskDetails.title}</div>
+                                <div className="font-medium text-slate-800">{taskDetails.title}</div>
                                 <div className="text-[10px] text-slate-500">{taskDetails.type}</div>
                               </td>
                               <td className="px-4 py-3">
                                 {sub.is_verified ? (
-                                  <span className="inline-flex items-center gap-1 rounded bg-emerald-500/10 px-2 py-0.5 text-[10px] font-medium text-emerald-400 border border-emerald-500/20">Verified</span>
+                                  <span className="inline-flex items-center gap-1 rounded bg-emerald-500/10 px-2 py-0.5 text-[10px] font-medium text-emerald-600 border border-emerald-500/20">Verified</span>
                                 ) : sub.is_review ? (
-                                  <span className="inline-flex items-center gap-1 rounded bg-amber-500/10 px-2 py-0.5 text-[10px] font-medium text-amber-400 border border-amber-500/20">In Review</span>
+                                  <span className="inline-flex items-center gap-1 rounded bg-amber-500/10 px-2 py-0.5 text-[10px] font-medium text-amber-600 border border-amber-500/20">In Review</span>
                                 ) : (
                                   getStatusBadge(sub.status)
                                 )}
@@ -1361,7 +1362,7 @@ export default function TeacherAdminDashboard() {
                               <td className="px-4 py-3 text-right">
                                 <button
                                   onClick={() => handleOpenReview(sub)}
-                                  className="inline-flex items-center gap-1 px-2.5 py-1 rounded bg-slate-900 border border-slate-800 hover:bg-slate-800 text-[10.5px] font-semibold text-slate-300 cursor-pointer transition-all"
+                                  className="inline-flex items-center gap-1 px-2.5 py-1 rounded bg-slate-100 border border-slate-200 hover:bg-slate-200 text-[10.5px] font-semibold text-slate-700 cursor-pointer transition-all"
                                 >
                                   Review
                                 </button>
@@ -1385,17 +1386,17 @@ export default function TeacherAdminDashboard() {
 
       {/* PROGRESS MONITORING TAB */}
       {activeTab === 'monitor' && (
-        <div className="glass-card p-6 border border-slate-800 space-y-6">
+        <div className="glass-card p-6 border border-slate-200 space-y-6">
           <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
             <div>
-              <h3 className="text-base font-bold text-slate-900 dark:text-white">Task Completion Progress Tracker</h3>
-              <p className="text-xs text-slate-400 font-light mt-0.5">Select target year and task below to track active student submissions and downloads.</p>
+              <h3 className="text-base font-bold text-slate-900">Task Completion Progress Tracker</h3>
+              <p className="text-xs text-slate-600 font-light mt-0.5">Select target year and task below to track active student submissions and downloads.</p>
             </div>
             
             {selectedMonitorTaskId && (
               <button
                 onClick={handleExportTaskCSV}
-                className="flex items-center gap-2 rounded bg-indigo-600 hover:bg-indigo-500 text-white px-4 py-2 text-xs font-semibold cursor-pointer transition-all shadow"
+                className="flex items-center gap-2 rounded bg-primary hover:bg-primary-hover text-on-primary px-4 py-2 text-xs font-semibold cursor-pointer transition-all shadow"
               >
                 <Download className="h-4 w-4" /> Download Task CSV Report
               </button>
@@ -1405,7 +1406,7 @@ export default function TeacherAdminDashboard() {
           {/* Year and Task Selection Row */}
           <div className={`grid grid-cols-1 gap-4 ${monitorYearFilter === '2' ? 'sm:grid-cols-3' : 'sm:grid-cols-2'}`}>
               <div className="space-y-1.5">
-                <label className="text-[10px] font-bold uppercase tracking-wider text-slate-400">Filter Year of Study</label>
+                <label className="text-[10px] font-bold uppercase tracking-wider text-slate-600">Filter Year of Study</label>
                 <select
                   value={monitorYearFilter}
                   onChange={(e) => {
@@ -1414,7 +1415,7 @@ export default function TeacherAdminDashboard() {
                     if (val === '1') setMonitorSectionFilter('CAI');
                     else if (val === '2') setMonitorSectionFilter('A');
                   }}
-                  className="w-full glass-input text-xs bg-slate-950 text-slate-300 cursor-pointer"
+                  className="w-full glass-input text-xs bg-slate-50 text-slate-700 cursor-pointer"
                 >
                   <option value="1">1st Year (C & DS)</option>
                   <option value="2">2nd Year (Java)</option>
@@ -1424,11 +1425,11 @@ export default function TeacherAdminDashboard() {
 
               {monitorYearFilter === '1' && (
                 <div className="space-y-1.5 animate-fadeIn">
-                  <label className="text-[10px] font-bold uppercase tracking-wider text-slate-400">Filter Branch / Section</label>
+                  <label className="text-[10px] font-bold uppercase tracking-wider text-slate-600">Filter Branch / Section</label>
                   <select
                     value={monitorSectionFilter}
                     onChange={(e) => setMonitorSectionFilter(e.target.value)}
-                    className="w-full glass-input text-xs bg-slate-950 text-slate-300 cursor-pointer"
+                    className="w-full glass-input text-xs bg-slate-50 text-slate-700 cursor-pointer"
                   >
                     <option value="CAI">CAI Branch</option>
                     <option value="CSD">CSD Branch</option>
@@ -1438,11 +1439,11 @@ export default function TeacherAdminDashboard() {
 
               {monitorYearFilter === '2' && (
                 <div className="space-y-1.5 animate-fadeIn">
-                  <label className="text-[10px] font-bold uppercase tracking-wider text-slate-400">Filter Section</label>
+                  <label className="text-[10px] font-bold uppercase tracking-wider text-slate-600">Filter Section</label>
                   <select
                     value={monitorSectionFilter}
                     onChange={(e) => setMonitorSectionFilter(e.target.value)}
-                    className="w-full glass-input text-xs bg-slate-950 text-slate-300 cursor-pointer"
+                    className="w-full glass-input text-xs bg-slate-50 text-slate-700 cursor-pointer"
                   >
                     <option value="A">Section A</option>
                     <option value="B">Section B</option>
@@ -1451,11 +1452,11 @@ export default function TeacherAdminDashboard() {
               )}
 
               <div className="space-y-1.5">
-                <label className="text-[10px] font-bold uppercase tracking-wider text-slate-400">Selected Practice Exercise</label>
+                <label className="text-[10px] font-bold uppercase tracking-wider text-slate-600">Selected Practice Exercise</label>
                 <select
                   value={selectedMonitorTaskId}
                   onChange={(e) => setSelectedMonitorTaskId(e.target.value)}
-                  className="w-full glass-input text-xs bg-slate-950 text-slate-300 cursor-pointer"
+                  className="w-full glass-input text-xs bg-slate-50 text-slate-700 cursor-pointer"
                 >
                   {tasks.filter(t => {
                     const tYear = t.metadata?.year || t.year;
@@ -1489,57 +1490,57 @@ export default function TeacherAdminDashboard() {
           {/* Task Metrics row */}
           {selectedMonitorTaskId && (
             <div className="grid grid-cols-1 sm:grid-cols-5 gap-4">
-              <div className="p-4 bg-slate-900/40 border border-slate-800/80 rounded-lg">
+              <div className="p-4 bg-slate-100/40 border border-slate-200/80 rounded-lg">
                 <span className="text-[9px] font-bold text-slate-500 uppercase tracking-wider block">Target Year Students</span>
-                <span className="text-xl font-extrabold text-white">{monitorStats.total}</span>
+                <span className="text-xl font-extrabold text-slate-900">{monitorStats.total}</span>
               </div>
-              <div className="p-4 bg-slate-900/40 border border-slate-800/80 rounded-lg">
-                <span className="text-[9px] font-bold text-amber-500 uppercase tracking-wider block">Total Attempted</span>
-                <span className="text-xl font-extrabold text-amber-500">{monitorStats.attempted}</span>
+              <div className="p-4 bg-slate-100/40 border border-slate-200/80 rounded-lg">
+                <span className="text-[9px] font-bold text-amber-600 uppercase tracking-wider block">Total Attempted</span>
+                <span className="text-xl font-extrabold text-amber-600">{monitorStats.attempted}</span>
               </div>
-              <div className="p-4 bg-slate-900/40 border border-slate-800/80 rounded-lg">
-                <span className="text-[9px] font-bold text-emerald-400 uppercase tracking-wider block">Completed (Passed)</span>
-                <span className="text-xl font-extrabold text-emerald-400">{monitorStats.completed}</span>
+              <div className="p-4 bg-slate-100/40 border border-slate-200/80 rounded-lg">
+                <span className="text-[9px] font-bold text-emerald-600 uppercase tracking-wider block">Completed (Passed)</span>
+                <span className="text-xl font-extrabold text-emerald-600">{monitorStats.completed}</span>
               </div>
-              <div className="p-4 bg-slate-900/40 border border-slate-800/80 rounded-lg">
-                <span className="text-[9px] font-bold text-rose-400 uppercase tracking-wider block">Not Completed</span>
-                <span className="text-xl font-extrabold text-rose-400">{monitorStats.uncompleted}</span>
+              <div className="p-4 bg-slate-100/40 border border-slate-200/80 rounded-lg">
+                <span className="text-[9px] font-bold text-rose-600 uppercase tracking-wider block">Not Completed</span>
+                <span className="text-xl font-extrabold text-rose-600">{monitorStats.uncompleted}</span>
               </div>
-              <div className="p-4 bg-slate-900/40 border border-slate-800/80 rounded-lg">
-                <span className="text-[9px] font-bold text-indigo-400 uppercase tracking-wider block font-semibold">Completion Rate</span>
-                <span className="text-xl font-extrabold text-indigo-400">{monitorStats.rate}%</span>
+              <div className="p-4 bg-slate-100/40 border border-slate-200/80 rounded-lg">
+                <span className="text-[9px] font-bold text-indigo-600 uppercase tracking-wider block font-semibold">Completion Rate</span>
+                <span className="text-xl font-extrabold text-indigo-600">{monitorStats.rate}%</span>
               </div>
             </div>
           )}
 
           {/* Quiz Question Analytics Graph */}
           {quizAnalytics && quizAnalytics.length > 0 && (
-            <div className="glass-card p-6 border border-slate-800 space-y-6">
+            <div className="glass-card p-6 border border-slate-200 space-y-6">
               <div>
-                <h4 className="text-sm font-bold text-slate-900 dark:text-white uppercase tracking-wider flex items-center gap-2">
-                  <BarChart2 className="h-4.5 w-4.5 text-indigo-400" />
+                <h4 className="text-sm font-bold text-slate-900 uppercase tracking-wider flex items-center gap-2">
+                  <BarChart2 className="h-4.5 w-4.5 text-indigo-600" />
                   Concept Mastery & Quiz Question Analytics
                 </h4>
-                <p className="text-xs text-slate-400 font-light mt-0.5">
+                <p className="text-xs text-slate-600 font-light mt-0.5">
                   Incorrect option selection frequency per question to identify conceptual bottlenecks.
                 </p>
               </div>
 
               <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
                 {quizAnalytics.map((q: any, idx: number) => (
-                  <div key={q.questionId} className="bg-slate-900/30 border border-slate-800/80 rounded-xl p-5 space-y-4">
+                  <div key={q.questionId} className="bg-slate-100/30 border border-slate-200/80 rounded-xl p-5 space-y-4">
                     <div className="flex justify-between items-start gap-4">
                       <div className="space-y-1">
-                        <span className="inline-flex items-center rounded bg-indigo-500/10 px-2 py-0.5 text-[9px] font-bold text-indigo-400 border border-indigo-500/20">
+                        <span className="inline-flex items-center rounded bg-indigo-500/10 px-2 py-0.5 text-[9px] font-bold text-indigo-600 border border-indigo-500/20">
                           Question {idx + 1}
                         </span>
-                        <h5 className="text-xs font-semibold text-slate-100 leading-relaxed mt-1.5">{q.questionText}</h5>
+                        <h5 className="text-xs font-semibold text-slate-900 leading-relaxed mt-1.5">{q.questionText}</h5>
                       </div>
                       <div className="text-right shrink-0">
                         <span className={`inline-flex items-center gap-1 rounded px-2.5 py-0.5 text-[10px] font-bold border ${
                           q.correctPercent >= 60 
-                            ? 'bg-emerald-500/10 text-emerald-400 border-emerald-500/20' 
-                            : 'bg-rose-500/10 text-rose-400 border-rose-500/20'
+                            ? 'bg-emerald-500/10 text-emerald-600 border-emerald-500/20' 
+                            : 'bg-rose-500/10 text-rose-600 border-rose-500/20'
                         }`}>
                           Mastery: {q.correctPercent}%
                         </span>
@@ -1556,21 +1557,21 @@ export default function TeacherAdminDashboard() {
                         return (
                           <div key={optIdx} className="space-y-1 text-xs">
                             <div className="flex justify-between items-center text-[11px]">
-                              <span className={`font-medium leading-tight max-w-[80%] ${isCorrect ? 'text-emerald-400' : 'text-slate-400'}`}>
+                              <span className={`font-medium leading-tight max-w-[80%] ${isCorrect ? 'text-emerald-600' : 'text-slate-600'}`}>
                                 {String.fromCharCode(65 + optIdx)}. {option}
-                                {isCorrect && <span className="text-[9px] font-bold text-emerald-500/80 bg-emerald-500/10 border border-emerald-500/20 rounded px-1 ml-1.5 py-px">Correct</span>}
+                                {isCorrect && <span className="text-[9px] font-bold text-emerald-600 bg-emerald-500/10 border border-emerald-500/20 rounded px-1 ml-1.5 py-px">Correct</span>}
                               </span>
-                              <span className="font-mono text-slate-400 shrink-0">{count} ({percent}%)</span>
+                              <span className="font-mono text-slate-600 shrink-0">{count} ({percent}%)</span>
                             </div>
                             
-                            <div className="h-2 w-full bg-slate-900 border border-slate-800 rounded overflow-hidden">
+                            <div className="h-2 w-full bg-slate-100 border border-slate-200 rounded overflow-hidden">
                               <div 
                                 className={`h-full transition-all duration-500 ${
                                   isCorrect 
                                     ? 'bg-emerald-500' 
                                     : count > 0 
                                       ? 'bg-rose-500/80' 
-                                      : 'bg-slate-700/30'
+                                      : 'bg-slate-300/30'
                                 }`} 
                                 style={{ width: `${percent}%` }}
                               />
@@ -1590,22 +1591,22 @@ export default function TeacherAdminDashboard() {
             <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 items-start">
               
               {/* Roster A: Completed */}
-              <div className="border border-slate-800 rounded-lg overflow-hidden">
-                <div className="bg-slate-900/60 px-4 py-3 border-b border-slate-800 flex justify-between items-center">
-                  <span className="text-xs font-bold text-emerald-400 flex items-center gap-1.5">
+              <div className="border border-slate-200 rounded-lg overflow-hidden">
+                <div className="bg-slate-100/60 px-4 py-3 border-b border-slate-200 flex justify-between items-center">
+                  <span className="text-xs font-bold text-emerald-600 flex items-center gap-1.5">
                     <CheckCircle className="h-4 w-4" /> Completed Roster ({monitorCompleted.length})
                   </span>
                 </div>
-                <div className="divide-y divide-slate-900 max-h-[350px] overflow-y-auto bg-slate-950/20 text-xs">
+                <div className="divide-y divide-slate-100 max-h-[350px] overflow-y-auto bg-slate-50/20 text-xs">
                   {monitorCompleted.length > 0 ? (
                     monitorCompleted.map(c => (
-                      <div key={c.student.id} className="p-4 flex items-center justify-between hover:bg-slate-900/10">
+                      <div key={c.student.id} className="p-4 flex items-center justify-between hover:bg-slate-100/10">
                         <div className="space-y-0.5">
-                          <p className="font-semibold text-white">{c.student.full_name}</p>
+                          <p className="font-semibold text-slate-900">{c.student.full_name}</p>
                           <p className="text-[10px] text-slate-500 font-mono">Roll: {c.student.roll_number}</p>
                         </div>
                         <div className="text-right space-y-0.5">
-                          <span className="inline-flex items-center gap-1 rounded bg-emerald-500/10 px-2 py-0.5 text-[10px] font-bold text-emerald-400 border border-emerald-500/20">
+                          <span className="inline-flex items-center gap-1 rounded bg-emerald-500/10 px-2 py-0.5 text-[10px] font-bold text-emerald-600 border border-emerald-500/20">
                             Score: {c.score}%
                           </span>
                           <p className="text-[9px] text-slate-500">Passed: {new Date(c.submittedAt).toLocaleDateString()}</p>
@@ -1619,22 +1620,22 @@ export default function TeacherAdminDashboard() {
               </div>
 
               {/* Roster B: Not Completed */}
-              <div className="border border-slate-800 rounded-lg overflow-hidden">
-                <div className="bg-slate-900/60 px-4 py-3 border-b border-slate-800 flex justify-between items-center">
-                  <span className="text-xs font-bold text-rose-400 flex items-center gap-1.5">
+              <div className="border border-slate-200 rounded-lg overflow-hidden">
+                <div className="bg-slate-100/60 px-4 py-3 border-b border-slate-200 flex justify-between items-center">
+                  <span className="text-xs font-bold text-rose-600 flex items-center gap-1.5">
                     <XCircle className="h-4 w-4" /> Not Completed Roster ({monitorUncompleted.length + monitorPending.length})
                   </span>
                 </div>
-                <div className="divide-y divide-slate-900 max-h-[350px] overflow-y-auto bg-slate-950/20 text-xs">
+                <div className="divide-y divide-slate-100 max-h-[350px] overflow-y-auto bg-slate-50/20 text-xs">
                   {/* First display pending review users */}
                   {monitorPending.map(p => (
-                    <div key={p.student.id} className="p-4 flex items-center justify-between hover:bg-slate-900/10 bg-amber-500/5">
+                    <div key={p.student.id} className="p-4 flex items-center justify-between hover:bg-slate-100/10 bg-amber-500/5">
                       <div className="space-y-0.5">
-                        <p className="font-semibold text-white">{p.student.full_name}</p>
+                        <p className="font-semibold text-slate-900">{p.student.full_name}</p>
                         <p className="text-[10px] text-slate-500 font-mono">Roll: {p.student.roll_number}</p>
                       </div>
                       <div className="text-right space-y-0.5">
-                        <span className="inline-flex items-center gap-1 rounded bg-amber-500/10 px-2 py-0.5 text-[10px] font-bold text-amber-400 border border-amber-500/20">
+                        <span className="inline-flex items-center gap-1 rounded bg-amber-500/10 px-2 py-0.5 text-[10px] font-bold text-amber-600 border border-amber-500/20">
                           Awaiting Review
                         </span>
                         <p className="text-[9px] text-slate-500">Submitted: {new Date(p.submittedAt).toLocaleDateString()}</p>
@@ -1645,15 +1646,15 @@ export default function TeacherAdminDashboard() {
                   {/* Then display failed or unattempted users */}
                   {monitorUncompleted.length > 0 || monitorPending.length > 0 ? (
                     monitorUncompleted.map(u => (
-                      <div key={u.student.id} className="p-4 flex items-center justify-between hover:bg-slate-900/10">
+                      <div key={u.student.id} className="p-4 flex items-center justify-between hover:bg-slate-100/10">
                         <div className="space-y-0.5">
-                          <p className="font-semibold text-white">{u.student.full_name}</p>
+                          <p className="font-semibold text-slate-900">{u.student.full_name}</p>
                           <p className="text-[10px] text-slate-500 font-mono">Roll: {u.student.roll_number}</p>
                         </div>
                         <span className={`inline-flex items-center gap-1 rounded px-2.5 py-0.5 text-[10px] font-medium border ${
                           u.status === 'failed' 
-                            ? 'bg-rose-500/10 text-rose-400 border-rose-500/20' 
-                            : 'bg-slate-800 text-slate-500 border-transparent'
+                            ? 'bg-rose-500/10 text-rose-600 border-rose-500/20' 
+                            : 'bg-slate-200 text-slate-500 border-transparent'
                         }`}>
                           {u.status === 'failed' ? 'Failed Attempt' : 'Unattempted'}
                         </span>
@@ -1671,11 +1672,11 @@ export default function TeacherAdminDashboard() {
       )}
 
       {activeTab === 'students' && (
-        <div className="glass-card p-6 border border-slate-800 space-y-6">
+        <div className="glass-card p-6 border border-slate-200 space-y-6">
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
             <div>
-              <h3 className="text-base font-bold text-slate-900 dark:text-white">Student Directory Roster</h3>
-              <p className="text-xs text-slate-400 font-light mt-0.5">Add student credentials manually here to grant them access instantly.</p>
+              <h3 className="text-base font-bold text-slate-900">Student Directory Roster</h3>
+              <p className="text-xs text-slate-600 font-light mt-0.5">Add student credentials manually here to grant them access instantly.</p>
             </div>
             
             <div className="flex flex-wrap items-center gap-3.5">
@@ -1687,7 +1688,7 @@ export default function TeacherAdminDashboard() {
                     setRosterYearFilter(e.target.value as any);
                     setRosterSectionFilter('all');
                   }}
-                  className="glass-input text-xs py-2 bg-slate-950 text-slate-300 cursor-pointer min-w-[140px]"
+                  className="glass-input text-xs py-2 bg-slate-50 text-slate-700 cursor-pointer min-w-[140px]"
                 >
                   <option value="all">All Years</option>
                   <option value="1">1st Year (C & DS)</option>
@@ -1701,7 +1702,7 @@ export default function TeacherAdminDashboard() {
                   <select
                     value={rosterSectionFilter}
                     onChange={(e) => setRosterSectionFilter(e.target.value)}
-                    className="glass-input text-xs py-2 bg-slate-950 text-slate-300 cursor-pointer min-w-[110px]"
+                    className="glass-input text-xs py-2 bg-slate-50 text-slate-700 cursor-pointer min-w-[110px]"
                   >
                     <option value="all">All Branches</option>
                     <option value="CAI">CAI</option>
@@ -1715,7 +1716,7 @@ export default function TeacherAdminDashboard() {
                   <select
                     value={rosterSectionFilter}
                     onChange={(e) => setRosterSectionFilter(e.target.value)}
-                    className="glass-input text-xs py-2 bg-slate-950 text-slate-300 cursor-pointer min-w-[110px]"
+                    className="glass-input text-xs py-2 bg-slate-50 text-slate-700 cursor-pointer min-w-[110px]"
                   >
                     <option value="all">All Sections</option>
                     <option value="A">Section A</option>
@@ -1724,7 +1725,7 @@ export default function TeacherAdminDashboard() {
                 </div>
               )}
 
-              <label className="inline-flex items-center gap-1.5 px-4 py-2 rounded bg-slate-900 border border-slate-800 hover:bg-slate-800 hover:text-white text-slate-300 font-bold text-xs cursor-pointer shadow transition-all">
+              <label className="inline-flex items-center gap-1.5 px-4 py-2 rounded bg-slate-100 border border-slate-200 hover:bg-slate-200 hover:text-slate-900 text-slate-700 font-bold text-xs cursor-pointer shadow transition-all">
                 <Download className="h-4 w-4 rotate-180" /> Import from CSV
                 <input
                   type="file"
@@ -1736,16 +1737,16 @@ export default function TeacherAdminDashboard() {
 
               <button
                 onClick={() => handleOpenStudentModal()}
-                className="inline-flex items-center gap-1.5 px-4 py-2 rounded bg-indigo-600 hover:bg-indigo-500 text-white font-bold text-xs cursor-pointer shadow transition-all"
+                className="inline-flex items-center gap-1.5 px-4 py-2 rounded bg-primary hover:bg-primary-hover text-on-primary font-bold text-xs cursor-pointer shadow transition-all"
               >
                 <Plus className="h-4 w-4" /> Add Student
               </button>
             </div>
           </div>
 
-          <div className="border border-slate-900 rounded-lg overflow-x-auto">
-            <table className="min-w-full divide-y divide-slate-800 text-left text-xs text-slate-300">
-              <thead className="bg-slate-900/60 text-slate-400 font-bold">
+          <div className="border border-slate-100 rounded-lg overflow-x-auto">
+            <table className="min-w-full divide-y divide-slate-200 text-left text-xs text-slate-700">
+              <thead className="bg-slate-100/60 text-slate-600 font-bold">
                 <tr>
                   <th className="px-4 py-3">Roll Number</th>
                   <th className="px-4 py-3">Full Name</th>
@@ -1757,7 +1758,7 @@ export default function TeacherAdminDashboard() {
                   <th className="px-4 py-3 text-right">Actions</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-slate-800/80 bg-slate-950/20">
+              <tbody className="divide-y divide-slate-200/80 bg-slate-50/20">
                 {(() => {
                   const filtered = students.filter(s => {
                     const roll = (s.roll_number || '').toUpperCase();
@@ -1838,40 +1839,40 @@ export default function TeacherAdminDashboard() {
                     filtered.map(s => {
                       const scores = getStudentScores(s);
                       return (
-                        <tr key={s.id} className="hover:bg-slate-900/10">
-                          <td className="px-4 py-3 font-mono font-semibold text-slate-200">{s.roll_number}</td>
-                          <td className="px-4 py-3 font-semibold text-white">{s.full_name}</td>
-                          <td className="px-4 py-3 font-semibold text-indigo-400">
+                        <tr key={s.id} className="hover:bg-slate-100/10">
+                          <td className="px-4 py-3 font-mono font-semibold text-slate-800">{s.roll_number}</td>
+                          <td className="px-4 py-3 font-semibold text-slate-900">{s.full_name}</td>
+                          <td className="px-4 py-3 font-semibold text-indigo-600">
                             {scores.isY1 
                               ? `1st Year (${scores.studentSection})` 
                               : s.year === 2 
                                 ? `2nd Year (Sec ${s.section || 'A'})` 
                                 : '3rd Year (No Sec)'}
                           </td>
-                          <td className="px-4 py-3 text-center font-mono font-bold text-emerald-400">
+                          <td className="px-4 py-3 text-center font-mono font-bold text-emerald-600">
                             {scores.quizScore.toFixed(1)}/10
                           </td>
-                          <td className="px-4 py-3 text-center font-mono font-bold text-indigo-400">
+                          <td className="px-4 py-3 text-center font-mono font-bold text-indigo-600">
                             {scores.codingScore.toFixed(1)}/10
                           </td>
-                          <td className="px-4 py-3 font-mono text-slate-400">{s.password}</td>
+                          <td className="px-4 py-3 font-mono text-slate-600">{s.password}</td>
                           <td className="px-4 py-3">
                             {s.first_login ? (
-                              <span className="inline-flex items-center gap-1 rounded bg-amber-500/10 px-2 py-0.5 text-[10px] text-amber-400 border border-amber-500/20">Must Change</span>
+                              <span className="inline-flex items-center gap-1 rounded bg-amber-500/10 px-2 py-0.5 text-[10px] text-amber-600 border border-amber-500/20">Must Change</span>
                             ) : (
-                              <span className="inline-flex items-center gap-1 rounded bg-emerald-500/10 px-2 py-0.5 text-[10px] text-emerald-400 border border-emerald-500/20">Updated</span>
+                              <span className="inline-flex items-center gap-1 rounded bg-emerald-500/10 px-2 py-0.5 text-[10px] text-emerald-600 border border-emerald-500/20">Updated</span>
                             )}
                           </td>
                           <td className="px-4 py-3 text-right space-x-2">
                             <button
                               onClick={() => handleOpenStudentModal(s)}
-                              className="px-2.5 py-1 text-[10.5px] rounded bg-slate-900 hover:bg-slate-850 text-slate-300 border border-slate-850 cursor-pointer"
+                              className="px-2.5 py-1 text-[10.5px] rounded bg-slate-100 hover:bg-slate-150 text-slate-700 border border-slate-150 cursor-pointer"
                             >
                               Edit
                             </button>
                           <button
                             onClick={() => handleDeleteStudent(s.id)}
-                            className="px-2.5 py-1 text-[10.5px] rounded bg-rose-500/10 hover:bg-rose-500/20 text-rose-400 border border-rose-500/25 cursor-pointer"
+                            className="px-2.5 py-1 text-[10.5px] rounded bg-rose-500/10 hover:bg-rose-500/20 text-rose-600 border border-rose-500/25 cursor-pointer"
                           >
                             Delete
                           </button>
@@ -1892,23 +1893,23 @@ export default function TeacherAdminDashboard() {
       )}
 
       {activeTab === 'tasks' && (
-        <div className="glass-card p-6 border border-slate-800 space-y-6">
+        <div className="glass-card p-6 border border-slate-200 space-y-6">
           <div className="flex justify-between items-center">
             <div>
-              <h3 className="text-base font-bold text-slate-900 dark:text-white">Syllabus Practice Tasks</h3>
-              <p className="text-xs text-slate-400 font-light mt-0.5">Manage tasks in the syllabus. Changes propagate immediately to student modules based on Year.</p>
+              <h3 className="text-base font-bold text-slate-900">Syllabus Practice Tasks</h3>
+              <p className="text-xs text-slate-600 font-light mt-0.5">Manage tasks in the syllabus. Changes propagate immediately to student modules based on Year.</p>
             </div>
             <button
               onClick={() => handleOpenTaskModal()}
-              className="inline-flex items-center gap-1 px-4 py-2 rounded bg-indigo-600 hover:bg-indigo-500 text-white font-bold text-xs cursor-pointer shadow transition-all"
+              className="inline-flex items-center gap-1 px-4 py-2 rounded bg-primary hover:bg-primary-hover text-on-primary font-bold text-xs cursor-pointer shadow transition-all"
             >
               <Plus className="h-4 w-4" /> Add Task
             </button>
           </div>
 
-          <div className="border border-slate-900 rounded-lg overflow-hidden">
-            <table className="min-w-full divide-y divide-slate-800 text-left text-xs text-slate-300">
-              <thead className="bg-slate-900/60 text-slate-400 font-bold">
+          <div className="border border-slate-100 rounded-lg overflow-hidden">
+            <table className="min-w-full divide-y divide-slate-200 text-left text-xs text-slate-700">
+              <thead className="bg-slate-100/60 text-slate-600 font-bold">
                 <tr>
                   <th className="px-4 py-3">Task Group Order</th>
                   <th className="px-4 py-3">Title</th>
@@ -1918,13 +1919,13 @@ export default function TeacherAdminDashboard() {
                   <th className="px-4 py-3 text-right">Actions</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-slate-800/80 bg-slate-950/20">
+              <tbody className="divide-y divide-slate-200/80 bg-slate-50/20">
                 {tasks.length > 0 ? (
                   tasks.map(t => (
-                    <tr key={t.id} className="hover:bg-slate-900/10">
-                      <td className="px-4 py-3 font-semibold text-slate-200">Group {t.unit_number}</td>
-                      <td className="px-4 py-3 font-semibold text-white">{t.title}</td>
-                      <td className="px-4 py-3 font-semibold text-indigo-400">
+                    <tr key={t.id} className="hover:bg-slate-100/10">
+                      <td className="px-4 py-3 font-semibold text-slate-800">Group {t.unit_number}</td>
+                      <td className="px-4 py-3 font-semibold text-slate-900">{t.title}</td>
+                      <td className="px-4 py-3 font-semibold text-indigo-600">
                         {(t.metadata?.year === 1 || t.year === 1)
                           ? `1st Year (${t.metadata?.section || t.section || 'CAI & CSD'})`
                           : t.year === 2
@@ -1934,12 +1935,12 @@ export default function TeacherAdminDashboard() {
                       <td className="px-4 py-3 capitalize">
                         {t.type.replace('_', ' ')}
                         {t.type === 'coding' && (
-                          <span className="ml-1 text-[10px] font-mono px-1.5 py-0.5 rounded bg-indigo-500/20 text-indigo-300 uppercase">
+                          <span className="ml-1 text-[10px] font-mono px-1.5 py-0.5 rounded bg-indigo-500/20 text-indigo-700 uppercase">
                             {t.metadata?.language || (t.year === 1 || t.metadata?.year === 1 ? 'c' : 'java')}
                           </span>
                         )}
                       </td>
-                      <td className="px-4 py-3 text-slate-400 font-light text-[11px] leading-relaxed">
+                      <td className="px-4 py-3 text-slate-600 font-light text-[11px] leading-relaxed">
                         {t.start_time ? (
                           <>
                             <div>Start: {new Date(t.start_time).toLocaleString()}</div>
@@ -1952,13 +1953,13 @@ export default function TeacherAdminDashboard() {
                       <td className="px-4 py-3 text-right space-x-2">
                         <button
                           onClick={() => handleOpenTaskModal(t)}
-                          className="px-2.5 py-1 text-[10.5px] rounded bg-slate-900 hover:bg-slate-800 text-slate-300 border border-slate-800 cursor-pointer"
+                          className="px-2.5 py-1 text-[10.5px] rounded bg-slate-100 hover:bg-slate-200 text-slate-700 border border-slate-200 cursor-pointer"
                         >
                           Edit
                         </button>
                         <button
                           onClick={() => handleDeleteTask(t.id)}
-                          className="px-2.5 py-1 text-[10.5px] rounded bg-rose-500/10 hover:bg-rose-500/20 text-rose-400 border border-rose-500/25 cursor-pointer"
+                          className="px-2.5 py-1 text-[10.5px] rounded bg-rose-500/10 hover:bg-rose-500/20 text-rose-600 border border-rose-500/25 cursor-pointer"
                         >
                           Delete
                         </button>
@@ -1980,47 +1981,47 @@ export default function TeacherAdminDashboard() {
       {activeTab === 'ai_copilot' && (
         <div className="space-y-6">
           {/* Header Banner */}
-          <div className="relative rounded-2xl border border-emerald-500/30 bg-[#0d1b2a]/90 backdrop-blur-xl p-6 shadow-2xl overflow-hidden">
-            <div className="absolute top-0 left-0 right-0 h-1 bg-gradient-to-r from-emerald-400 via-cyan-400 to-indigo-500" />
+          <div className="relative rounded-2xl border border-emerald-500/30 bg-panel/90 backdrop-blur-xl p-6 shadow-2xl overflow-hidden">
+            <div className="absolute top-0 left-0 right-0 h-1 bg-gradient-to-r from-emerald-600 via-cyan-600 to-indigo-500" />
             <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
               <div>
                 <div className="flex items-center gap-2 mb-1.5">
-                  <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[10px] font-mono font-bold tracking-wider uppercase bg-emerald-500/15 text-emerald-400 border border-emerald-500/30">
-                    <span className="h-1.5 w-1.5 rounded-full bg-emerald-400 animate-pulse" />
+                  <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[10px] font-mono font-bold tracking-wider uppercase bg-emerald-500/15 text-emerald-600 border border-emerald-500/30">
+                    <span className="h-1.5 w-1.5 rounded-full bg-emerald-600 animate-pulse" />
                     Live Supabase Intelligence Pipeline
                   </span>
-                  <span className="text-[10px] font-mono text-cyan-400 border border-cyan-500/30 bg-cyan-950/40 px-2 py-0.5 rounded">
+                  <span className="text-[10px] font-mono text-cyan-600 border border-cyan-500/30 bg-cyan-50/40 px-2 py-0.5 rounded">
                     Groq Llama 3.3 70B + Gemini Failover
                   </span>
                 </div>
-                <h2 className="text-xl sm:text-2xl font-black text-white tracking-tight flex items-center gap-2">
-                  <Sparkles className="h-6 w-6 text-emerald-400" />
+                <h2 className="text-xl sm:text-2xl font-black text-slate-900 tracking-tight flex items-center gap-2">
+                  <Sparkles className="h-6 w-6 text-emerald-600" />
                   Academic Intelligence Copilot
                 </h2>
-                <p className="text-xs text-slate-400 mt-1 font-mono">
+                <p className="text-xs text-slate-600 mt-1 font-mono">
                   &gt; Query student rosters, submission stats, fail rates, and curriculum performance in natural language.
                 </p>
               </div>
 
               {/* Quick Stat Badges */}
               <div className="flex items-center gap-3">
-                <div className="rounded-xl border border-slate-800 bg-[#070e1a] px-3.5 py-2 text-center font-mono">
+                <div className="rounded-xl border border-slate-200 bg-inset px-3.5 py-2 text-center font-mono">
                   <span className="text-[10px] text-slate-500 block">Roster</span>
-                  <span className="text-sm font-bold text-emerald-400">{students.length} Students</span>
+                  <span className="text-sm font-bold text-emerald-600">{students.length} Students</span>
                 </div>
-                <div className="rounded-xl border border-slate-800 bg-[#070e1a] px-3.5 py-2 text-center font-mono">
+                <div className="rounded-xl border border-slate-200 bg-inset px-3.5 py-2 text-center font-mono">
                   <span className="text-[10px] text-slate-500 block">Exercises</span>
-                  <span className="text-sm font-bold text-cyan-400">{tasks.length} Tasks</span>
+                  <span className="text-sm font-bold text-cyan-600">{tasks.length} Tasks</span>
                 </div>
-                <div className="rounded-xl border border-slate-800 bg-[#070e1a] px-3.5 py-2 text-center font-mono">
+                <div className="rounded-xl border border-slate-200 bg-inset px-3.5 py-2 text-center font-mono">
                   <span className="text-[10px] text-slate-500 block">Submissions</span>
-                  <span className="text-sm font-bold text-purple-400">{submissions.length} Logged</span>
+                  <span className="text-sm font-bold text-purple-600">{submissions.length} Logged</span>
                 </div>
               </div>
             </div>
 
             {/* Quick Prompt Chips */}
-            <div className="mt-5 pt-4 border-t border-slate-800/80">
+            <div className="mt-5 pt-4 border-t border-slate-200/80">
               <span className="text-[10px] font-mono font-bold uppercase tracking-wider text-slate-500 block mb-2">
                 Suggested Faculty Queries:
               </span>
@@ -2037,9 +2038,9 @@ export default function TeacherAdminDashboard() {
                     key={idx}
                     type="button"
                     onClick={() => handleSendAiQuery(chip)}
-                    className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-slate-700/80 bg-[#070e1a]/80 text-slate-300 hover:text-emerald-300 hover:border-emerald-500/40 hover:bg-emerald-950/20 transition-all cursor-pointer shadow-xs"
+                    className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-slate-300/80 bg-inset/80 text-slate-700 hover:text-emerald-700 hover:border-emerald-500/40 hover:bg-emerald-50/20 transition-all cursor-pointer shadow-xs"
                   >
-                    <span className="text-emerald-400">⚡</span>
+                    <span className="text-emerald-600">⚡</span>
                     {chip}
                   </button>
                 ))}
@@ -2048,7 +2049,7 @@ export default function TeacherAdminDashboard() {
           </div>
 
           {/* Interactive Chat Stream & Input Card */}
-          <div className="rounded-2xl border border-slate-800 bg-[#0d1b2a]/95 shadow-xl flex flex-col h-[600px] overflow-hidden">
+          <div className="rounded-2xl border border-slate-200 bg-panel/95 shadow-xl flex flex-col h-[600px] overflow-hidden">
             {/* Chat Messages */}
             <div className="flex-1 overflow-y-auto p-5 space-y-4 font-mono text-xs leading-relaxed">
               {aiMessages.map((msg: any) => (
@@ -2059,12 +2060,12 @@ export default function TeacherAdminDashboard() {
                   <div
                     className={`max-w-[85%] rounded-2xl p-4 shadow-lg ${
                       msg.sender === 'user'
-                        ? 'bg-gradient-to-r from-emerald-600 to-cyan-600 text-white rounded-br-xs'
-                        : 'bg-[#070e1a] border border-slate-800 text-slate-200 rounded-bl-xs'
+                        ? 'bg-primary text-on-primary rounded-br-xs'
+                        : 'bg-inset border border-slate-200 text-slate-800 rounded-bl-xs'
                     }`}
                   >
-                    <div className="flex items-center justify-between gap-3 border-b border-slate-700/40 pb-1.5 mb-2.5">
-                      <span className="text-[10px] font-bold uppercase tracking-wider text-emerald-400 flex items-center gap-1.5">
+                    <div className="flex items-center justify-between gap-3 border-b border-slate-300/40 pb-1.5 mb-2.5">
+                      <span className="text-[10px] font-bold uppercase tracking-wider text-emerald-600 flex items-center gap-1.5">
                         {msg.sender === 'user' ? 'Professor Query' : 'AI Copilot Analyst'}
                       </span>
                       <span className="text-[9px] text-slate-500">{msg.timestamp}</span>
@@ -2073,20 +2074,20 @@ export default function TeacherAdminDashboard() {
                     <div className="whitespace-pre-wrap space-y-1.5 leading-relaxed font-sans text-xs">
                       {msg.text.split('\n').map((line: string, i: number) => {
                         if (line.startsWith('### ')) {
-                          return <h4 key={i} className="text-sm font-bold text-emerald-400 mt-2 mb-1">{line.replace('### ', '')}</h4>;
+                          return <h4 key={i} className="text-sm font-bold text-emerald-600 mt-2 mb-1">{line.replace('### ', '')}</h4>;
                         }
                         if (line.startsWith('• ') || line.startsWith('- ')) {
-                          return <div key={i} className="pl-2 text-slate-300 font-mono text-xs">{line}</div>;
+                          return <div key={i} className="pl-2 text-slate-700 font-mono text-xs">{line}</div>;
                         }
                         if (line.includes('|') && line.trim().startsWith('|')) {
-                          return <div key={i} className="font-mono text-[11px] text-cyan-300 bg-slate-900/60 p-1 rounded overflow-x-auto">{line}</div>;
+                          return <div key={i} className="font-mono text-[11px] text-cyan-700 bg-slate-100/60 p-1 rounded overflow-x-auto">{line}</div>;
                         }
                         return <p key={i}>{line}</p>;
                       })}
                     </div>
 
                     {msg.provider && (
-                      <div className="mt-3 pt-1 border-t border-slate-800 text-[9px] text-slate-500 font-mono">
+                      <div className="mt-3 pt-1 border-t border-slate-200 text-[9px] text-slate-500 font-mono">
                         Engine: {msg.provider.toUpperCase()} · Verified with Supabase Database
                       </div>
                     )}
@@ -2095,8 +2096,8 @@ export default function TeacherAdminDashboard() {
               ))}
 
               {aiLoading && (
-                <div className="flex items-center gap-2.5 p-3 rounded-xl bg-[#070e1a] border border-emerald-500/30 text-emerald-400 font-mono text-xs w-fit">
-                  <RefreshCw className="h-4 w-4 animate-spin text-emerald-400" />
+                <div className="flex items-center gap-2.5 p-3 rounded-xl bg-inset border border-emerald-500/30 text-emerald-600 font-mono text-xs w-fit">
+                  <RefreshCw className="h-4 w-4 animate-spin text-emerald-600" />
                   <span>Analyzing classroom database with Groq/Gemini...</span>
                 </div>
               )}
@@ -2108,7 +2109,7 @@ export default function TeacherAdminDashboard() {
                 e.preventDefault();
                 handleSendAiQuery(aiQuery);
               }}
-              className="p-3 border-t border-slate-800 bg-[#070d18] flex items-center gap-2"
+              className="p-3 border-t border-slate-200 bg-inset flex items-center gap-2"
             >
               <input
                 type="text"
@@ -2116,12 +2117,12 @@ export default function TeacherAdminDashboard() {
                 onChange={(e) => setAiQuery(e.target.value)}
                 placeholder="Ask any question about student marks, pending tasks, or section CAI/CSD performance..."
                 disabled={aiLoading}
-                className="flex-1 bg-[#0a1426] border border-slate-700/80 rounded-xl px-4 py-3 text-xs font-mono text-white placeholder-slate-500 focus:outline-none focus:border-emerald-400 focus:ring-1 focus:ring-emerald-400/30 transition-all disabled:opacity-50"
+                className="flex-1 bg-inset border border-slate-300/80 rounded-xl px-4 py-3 text-xs font-mono text-slate-900 placeholder-slate-500 focus:outline-none focus:border-emerald-600 focus:ring-1 focus:ring-emerald-600/30 transition-all disabled:opacity-50"
               />
               <button
                 type="submit"
                 disabled={aiLoading || !aiQuery.trim()}
-                className="flex items-center gap-1.5 px-5 py-3 rounded-xl bg-gradient-to-r from-emerald-500 via-cyan-500 to-indigo-500 text-slate-950 font-bold text-xs font-mono transition-all hover:opacity-90 active:scale-95 disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer shadow-[0_0_15px_rgba(0,255,136,0.3)]"
+                className="flex items-center gap-1.5 px-5 py-3 rounded-xl bg-primary hover:bg-primary-hover text-on-primary font-bold text-xs font-mono transition-all hover:opacity-90 active:scale-95 disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer shadow-sm"
               >
                 <span>Ask AI</span>
                 <Send className="h-3.5 w-3.5" />
@@ -2133,15 +2134,15 @@ export default function TeacherAdminDashboard() {
 
       {/* STUDENT CRUD OVERLAY MODAL */}
       {showStudentModal && (
-        <div className="fixed inset-0 z-50 bg-slate-950/70 backdrop-blur-sm flex items-center justify-center p-4">
-          <form onSubmit={handleSaveStudent} className="w-full max-w-md glass-card border border-indigo-500/20 bg-slate-950 p-6 shadow-2xl space-y-4 flex flex-col justify-between">
-            <div className="border-b border-slate-850 pb-2.5">
-              <h3 className="text-sm font-bold text-white">{editingStudent ? 'Edit Student Details' : 'Register Student Account'}</h3>
+        <div className="fixed inset-0 z-50 bg-console/60 backdrop-blur-sm flex items-center justify-center p-4">
+          <form onSubmit={handleSaveStudent} className="w-full max-w-md glass-card border border-indigo-500/20 bg-slate-50 p-6 shadow-2xl space-y-4 flex flex-col justify-between">
+            <div className="border-b border-slate-150 pb-2.5">
+              <h3 className="text-sm font-bold text-slate-900">{editingStudent ? 'Edit Student Details' : 'Register Student Account'}</h3>
             </div>
 
             <div className="space-y-3.5">
               <div className="space-y-1.5">
-                <label className="text-[10px] font-bold uppercase tracking-wider text-slate-400">Full Name</label>
+                <label className="text-[10px] font-bold uppercase tracking-wider text-slate-600">Full Name</label>
                 <input
                   type="text"
                   required
@@ -2153,20 +2154,20 @@ export default function TeacherAdminDashboard() {
               </div>
 
               <div className="space-y-1.5">
-                <label className="text-[10px] font-bold uppercase tracking-wider text-slate-400">Roll Number (Login Username)</label>
+                <label className="text-[10px] font-bold uppercase tracking-wider text-slate-600">Roll Number (Login Username)</label>
                 <input
                   type="text"
                   required
                   placeholder="e.g. CS2026101"
                   value={studentRoll}
                   onChange={(e) => setStudentRoll(e.target.value)}
-                  className="w-full glass-input text-xs font-mono text-indigo-400"
+                  className="w-full glass-input text-xs font-mono text-indigo-600"
                 />
               </div>
 
               <div className="grid grid-cols-2 gap-4">
                 <div className="space-y-1.5">
-                  <label className="text-[10px] font-bold uppercase tracking-wider text-slate-400">Year of Study</label>
+                  <label className="text-[10px] font-bold uppercase tracking-wider text-slate-600">Year of Study</label>
                   <select
                     value={studentYear}
                     onChange={(e) => {
@@ -2176,7 +2177,7 @@ export default function TeacherAdminDashboard() {
                       else if (yr === 2) setStudentSection('A');
                       else setStudentSection('All');
                     }}
-                    className="w-full glass-input text-xs bg-slate-950 text-slate-300 cursor-pointer"
+                    className="w-full glass-input text-xs bg-slate-50 text-slate-700 cursor-pointer"
                   >
                     <option value={1}>1st Year (C & DS)</option>
                     <option value={2}>2nd Year (Java)</option>
@@ -2186,11 +2187,11 @@ export default function TeacherAdminDashboard() {
 
                 {studentYear === 1 ? (
                   <div className="space-y-1.5 animate-fadeIn">
-                    <label className="text-[10px] font-bold uppercase tracking-wider text-slate-400">Branch</label>
+                    <label className="text-[10px] font-bold uppercase tracking-wider text-slate-600">Branch</label>
                     <select
                       value={studentSection}
                       onChange={(e) => setStudentSection(e.target.value)}
-                      className="w-full glass-input text-xs bg-slate-950 text-slate-300 cursor-pointer"
+                      className="w-full glass-input text-xs bg-slate-50 text-slate-700 cursor-pointer"
                     >
                       <option value="CAI">CAI (Artificial Intelligence)</option>
                       <option value="CSD">CSD (Data Science)</option>
@@ -2198,11 +2199,11 @@ export default function TeacherAdminDashboard() {
                   </div>
                 ) : studentYear === 2 ? (
                   <div className="space-y-1.5 animate-fadeIn">
-                    <label className="text-[10px] font-bold uppercase tracking-wider text-slate-400">Section</label>
+                    <label className="text-[10px] font-bold uppercase tracking-wider text-slate-600">Section</label>
                     <select
                       value={studentSection}
                       onChange={(e) => setStudentSection(e.target.value)}
-                      className="w-full glass-input text-xs bg-slate-950 text-slate-300 cursor-pointer"
+                      className="w-full glass-input text-xs bg-slate-50 text-slate-700 cursor-pointer"
                     >
                       <option value="A">Section A</option>
                       <option value="B">Section B</option>
@@ -2210,13 +2211,13 @@ export default function TeacherAdminDashboard() {
                   </div>
                 ) : (
                   <div className="space-y-1.5">
-                    <label className="text-[10px] font-bold uppercase tracking-wider text-slate-400">Account Password</label>
+                    <label className="text-[10px] font-bold uppercase tracking-wider text-slate-600">Account Password</label>
                     <input
                       type="text"
                       required
                       value={studentPassword}
                       onChange={(e) => setStudentPassword(e.target.value)}
-                      className="w-full glass-input text-xs font-mono text-indigo-400"
+                      className="w-full glass-input text-xs font-mono text-indigo-600"
                     />
                   </div>
                 )}
@@ -2224,13 +2225,13 @@ export default function TeacherAdminDashboard() {
 
               {(studentYear === 1 || studentYear === 2) && (
                 <div className="space-y-1.5">
-                  <label className="text-[10px] font-bold uppercase tracking-wider text-slate-400">Account Password</label>
+                  <label className="text-[10px] font-bold uppercase tracking-wider text-slate-600">Account Password</label>
                   <input
                     type="text"
                     required
                     value={studentPassword}
                     onChange={(e) => setStudentPassword(e.target.value)}
-                    className="w-full glass-input text-xs font-mono text-indigo-400"
+                    className="w-full glass-input text-xs font-mono text-indigo-600"
                   />
                 </div>
               )}
@@ -2239,18 +2240,18 @@ export default function TeacherAdminDashboard() {
               )}
             </div>
 
-            <div className="flex justify-end gap-3.5 border-t border-slate-850 pt-4 mt-3">
+            <div className="flex justify-end gap-3.5 border-t border-slate-150 pt-4 mt-3">
               <button
                 type="button"
                 onClick={() => setShowStudentModal(false)}
-                className="px-4 py-2 text-xs font-semibold rounded bg-slate-900 hover:bg-slate-850 border border-slate-800 text-slate-300 cursor-pointer"
+                className="px-4 py-2 text-xs font-semibold rounded bg-slate-100 hover:bg-slate-150 border border-slate-200 text-slate-700 cursor-pointer"
               >
                 Cancel
               </button>
               <button
                 type="submit"
                 disabled={savingStudent}
-                className="inline-flex items-center gap-1 px-5 py-2 text-xs font-bold rounded bg-indigo-600 hover:bg-indigo-500 text-white cursor-pointer transition-all shadow"
+                className="inline-flex items-center gap-1 px-5 py-2 text-xs font-bold rounded bg-primary hover:bg-primary-hover text-on-primary cursor-pointer transition-all shadow"
               >
                 <Check className="h-3.5 w-3.5" />
                 {savingStudent ? 'Saving...' : 'Register Student'}
@@ -2262,16 +2263,16 @@ export default function TeacherAdminDashboard() {
 
       {/* TASK CRUD OVERLAY MODAL */}
       {showTaskModal && (
-        <div className="fixed inset-0 z-50 bg-slate-950/70 backdrop-blur-sm flex items-center justify-center p-4 overflow-y-auto">
-          <form onSubmit={handleSaveTask} className="w-full max-w-2xl glass-card border border-indigo-500/20 bg-slate-950 p-6 shadow-2xl space-y-4 flex flex-col justify-between my-8 max-h-[90vh] overflow-y-auto">
-            <div className="border-b border-slate-850 pb-2.5">
-              <h3 className="text-sm font-bold text-white">{editingTask ? 'Edit Practice Exercise' : 'Create Practice Exercise'}</h3>
+        <div className="fixed inset-0 z-50 bg-console/60 backdrop-blur-sm flex items-center justify-center p-4 overflow-y-auto">
+          <form onSubmit={handleSaveTask} className="w-full max-w-2xl glass-card border border-indigo-500/20 bg-slate-50 p-6 shadow-2xl space-y-4 flex flex-col justify-between my-8 max-h-[90vh] overflow-y-auto">
+            <div className="border-b border-slate-150 pb-2.5">
+              <h3 className="text-sm font-bold text-slate-900">{editingTask ? 'Edit Practice Exercise' : 'Create Practice Exercise'}</h3>
             </div>
 
             <div className="space-y-4">
               <div className={`grid grid-cols-1 gap-4 ${(taskYear === 1 || taskYear === 2) ? 'md:grid-cols-4' : 'md:grid-cols-3'}`}>
                 <div className={`space-y-1.5 ${(taskYear === 1 || taskYear === 2) ? 'md:col-span-2' : 'md:col-span-2'}`}>
-                  <label className="text-[10px] font-bold uppercase tracking-wider text-slate-400">Exercise Title</label>
+                  <label className="text-[10px] font-bold uppercase tracking-wider text-slate-600">Exercise Title</label>
                   <input
                     type="text"
                     required
@@ -2283,7 +2284,7 @@ export default function TeacherAdminDashboard() {
                 </div>
 
                 <div className="space-y-1.5">
-                  <label className="text-[10px] font-bold uppercase tracking-wider text-slate-400">Target Student Year</label>
+                  <label className="text-[10px] font-bold uppercase tracking-wider text-slate-600">Target Student Year</label>
                   <select
                     value={taskYear}
                     onChange={(e) => {
@@ -2300,7 +2301,7 @@ export default function TeacherAdminDashboard() {
                         setTaskLanguage('java');
                       }
                     }}
-                    className="w-full glass-input text-xs bg-slate-950 text-slate-300 cursor-pointer"
+                    className="w-full glass-input text-xs bg-slate-50 text-slate-700 cursor-pointer"
                   >
                     <option value={1}>1st Year (C & DS)</option>
                     <option value={2}>2nd Year (Java)</option>
@@ -2310,11 +2311,11 @@ export default function TeacherAdminDashboard() {
 
                 {taskYear === 1 && (
                   <div className="space-y-1.5 animate-fadeIn">
-                    <label className="text-[10px] font-bold uppercase tracking-wider text-slate-400">Target Branch</label>
+                    <label className="text-[10px] font-bold uppercase tracking-wider text-slate-600">Target Branch</label>
                     <select
                       value={taskSection}
                       onChange={(e) => setTaskSection(e.target.value)}
-                      className="w-full glass-input text-xs bg-slate-950 text-slate-300 cursor-pointer"
+                      className="w-full glass-input text-xs bg-slate-50 text-slate-700 cursor-pointer"
                     >
                       <option value="All">All Branches (CAI & CSD)</option>
                       <option value="CAI">CAI Only</option>
@@ -2325,11 +2326,11 @@ export default function TeacherAdminDashboard() {
 
                 {taskYear === 2 && (
                   <div className="space-y-1.5 animate-fadeIn">
-                    <label className="text-[10px] font-bold uppercase tracking-wider text-slate-400">Target Section</label>
+                    <label className="text-[10px] font-bold uppercase tracking-wider text-slate-600">Target Section</label>
                     <select
                       value={taskSection}
                       onChange={(e) => setTaskSection(e.target.value)}
-                      className="w-full glass-input text-xs bg-slate-950 text-slate-300 cursor-pointer"
+                      className="w-full glass-input text-xs bg-slate-50 text-slate-700 cursor-pointer"
                     >
                       <option value="All">All Sections (A & B)</option>
                       <option value="A">Section A Only</option>
@@ -2341,7 +2342,7 @@ export default function TeacherAdminDashboard() {
 
               <div className={`grid grid-cols-1 ${taskType === 'coding' ? 'md:grid-cols-3' : 'md:grid-cols-2'} gap-4`}>
                 <div className="space-y-1.5">
-                  <label className="text-[10px] font-bold uppercase tracking-wider text-slate-400">Ordering Index (1 to 5)</label>
+                  <label className="text-[10px] font-bold uppercase tracking-wider text-slate-600">Ordering Index (1 to 5)</label>
                   <input
                     type="number"
                     required
@@ -2354,11 +2355,11 @@ export default function TeacherAdminDashboard() {
                 </div>
 
                 <div className="space-y-1.5">
-                  <label className="text-[10px] font-bold uppercase tracking-wider text-slate-400">Task Type</label>
+                  <label className="text-[10px] font-bold uppercase tracking-wider text-slate-600">Task Type</label>
                   <select
                     value={taskType}
                     onChange={(e) => setTaskType(e.target.value as any)}
-                    className="w-full glass-input text-xs bg-slate-950 text-slate-300 cursor-pointer"
+                    className="w-full glass-input text-xs bg-slate-50 text-slate-700 cursor-pointer"
                   >
                     <option value="quiz">Interactive Quiz</option>
                     <option value="coding">Coding Sandbox</option>
@@ -2368,21 +2369,22 @@ export default function TeacherAdminDashboard() {
 
                 {taskType === 'coding' && (
                   <div className="space-y-1.5 animate-fadeIn">
-                    <label className="text-[10px] font-bold uppercase tracking-wider text-indigo-400">Compiler Language</label>
+                    <label className="text-[10px] font-bold uppercase tracking-wider text-indigo-600">Compiler Language</label>
                     <select
                       value={taskLanguage}
-                      onChange={(e) => setTaskLanguage(e.target.value as 'java' | 'c')}
-                      className="w-full glass-input text-xs bg-slate-950 text-slate-300 cursor-pointer"
+                      onChange={(e) => setTaskLanguage(e.target.value as Language)}
+                      className="w-full glass-input text-xs bg-slate-50 text-slate-700 cursor-pointer"
                     >
                       <option value="c">C Language (GCC)</option>
                       <option value="java">Java (JDK 17)</option>
+                      <option value="python">Python 3</option>
                     </select>
                   </div>
                 )}
               </div>
 
               <div className="space-y-1.5">
-                <label className="text-[10px] font-bold uppercase tracking-wider text-slate-400">Problem Description</label>
+                <label className="text-[10px] font-bold uppercase tracking-wider text-slate-600">Problem Description</label>
                 <textarea
                   required
                   rows={2}
@@ -2394,38 +2396,38 @@ export default function TeacherAdminDashboard() {
               </div>
 
               {/* TIMING CONFIGURATION FIELDS */}
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-4 border-t border-b border-slate-900 py-3">
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-4 border-t border-b border-slate-100 py-3">
                 <div className="space-y-1.5">
-                  <label className="text-[10px] font-bold uppercase tracking-wider text-indigo-400">Scheduled Start Date & Time</label>
+                  <label className="text-[10px] font-bold uppercase tracking-wider text-indigo-600">Scheduled Start Date & Time</label>
                   <input
                     type="datetime-local"
                     required
                     value={taskStartTime}
                     onChange={(e) => setTaskStartTime(e.target.value)}
-                    className="w-full glass-input text-xs bg-slate-950 text-slate-300"
+                    className="w-full glass-input text-xs bg-slate-50 text-slate-700"
                   />
                 </div>
 
                 <div className="space-y-1.5">
-                  <label className="text-[10px] font-bold uppercase tracking-wider text-indigo-400">Scheduled End Date & Time</label>
+                  <label className="text-[10px] font-bold uppercase tracking-wider text-indigo-600">Scheduled End Date & Time</label>
                   <input
                     type="datetime-local"
                     required
                     value={taskEndTime}
                     onChange={(e) => setTaskEndTime(e.target.value)}
-                    className="w-full glass-input text-xs bg-slate-950 text-slate-300"
+                    className="w-full glass-input text-xs bg-slate-50 text-slate-700"
                   />
                 </div>
               </div>
 
               {/* RENDER FORMS BASED ON TASK TYPE */}
               {taskType === 'quiz' && (
-                <div className="border border-slate-900 rounded-lg p-4 space-y-4 bg-slate-950/20 max-h-[250px] overflow-y-auto">
-                  <div className="flex justify-between items-center border-b border-slate-900 pb-2">
-                    <span className="text-[10px] font-bold uppercase tracking-wider text-indigo-400">Quiz Questions Manager</span>
+                <div className="border border-slate-100 rounded-lg p-4 space-y-4 bg-slate-50/20 max-h-[250px] overflow-y-auto">
+                  <div className="flex justify-between items-center border-b border-slate-100 pb-2">
+                    <span className="text-[10px] font-bold uppercase tracking-wider text-indigo-600">Quiz Questions Manager</span>
                     <div className="flex items-center gap-3">
-                      <label className="inline-flex items-center gap-1 text-[10.5px] text-slate-400 font-semibold cursor-pointer hover:text-white transition-colors">
-                        <Download className="h-3.5 w-3.5 rotate-180 text-slate-400" /> Import from CSV
+                      <label className="inline-flex items-center gap-1 text-[10.5px] text-slate-600 font-semibold cursor-pointer hover:text-slate-900 transition-colors">
+                        <Download className="h-3.5 w-3.5 rotate-180 text-slate-600" /> Import from CSV
                         <input
                           type="file"
                           accept=".csv"
@@ -2436,7 +2438,7 @@ export default function TeacherAdminDashboard() {
                       <button
                         type="button"
                         onClick={addQuizQuestion}
-                        className="inline-flex items-center gap-1 text-[10.5px] text-indigo-400 font-semibold cursor-pointer hover:text-indigo-300 transition-colors"
+                        className="inline-flex items-center gap-1 text-[10.5px] text-indigo-600 font-semibold cursor-pointer hover:text-indigo-700 transition-colors"
                       >
                         <PlusCircle className="h-3.5 w-3.5" /> Add Question
                       </button>
@@ -2444,11 +2446,11 @@ export default function TeacherAdminDashboard() {
                   </div>
 
                   {quizQuestions.map((q, qIdx) => (
-                    <div key={q.id || qIdx} className="space-y-3 bg-slate-950/40 p-3 rounded border border-slate-900/60 relative">
+                    <div key={q.id || qIdx} className="space-y-3 bg-slate-50/40 p-3 rounded border border-slate-100/60 relative">
                       <button
                         type="button"
                         onClick={() => removeQuizQuestion(qIdx)}
-                        className="absolute top-3 right-3 text-slate-600 hover:text-rose-400 cursor-pointer"
+                        className="absolute top-3 right-3 text-slate-400 hover:text-rose-600 cursor-pointer"
                       >
                         <Trash className="h-4 w-4" />
                       </button>
@@ -2468,7 +2470,7 @@ export default function TeacherAdminDashboard() {
                       <div className="grid grid-cols-1 md:grid-cols-2 gap-2">
                         {q.options.map((opt: string, optIdx: number) => (
                           <div key={optIdx} className="space-y-1">
-                            <span className="text-[8.5px] font-medium text-slate-600">Option {optIdx + 1}</span>
+                            <span className="text-[8.5px] font-medium text-slate-400">Option {optIdx + 1}</span>
                             <input
                               type="text"
                               required
@@ -2482,11 +2484,11 @@ export default function TeacherAdminDashboard() {
                       </div>
 
                       <div className="w-1/2 space-y-1">
-                        <label className="text-[8.5px] font-medium text-slate-600">Correct Answer Option</label>
+                        <label className="text-[8.5px] font-medium text-slate-400">Correct Answer Option</label>
                         <select
                           value={q.correctOption}
                           onChange={(e) => handleQuizQuestionChange(qIdx, 'correctOption', Number(e.target.value))}
-                          className="w-full glass-input text-[11px] py-1 bg-slate-950 text-slate-300"
+                          className="w-full glass-input text-[11px] py-1 bg-slate-50 text-slate-700"
                         >
                           <option value={0}>Option 1</option>
                           <option value={1}>Option 2</option>
@@ -2502,12 +2504,12 @@ export default function TeacherAdminDashboard() {
               {taskType === 'coding' && (
                 <div className="space-y-4">
                   <div className="space-y-1.5">
-                    <label className="text-[10px] font-bold uppercase tracking-wider text-slate-400">
-                      Starter {taskLanguage === 'c' ? 'C' : 'Java'} Code
+                    <label className="text-[10px] font-bold uppercase tracking-wider text-slate-600">
+                      Starter {LANGUAGE_INFO[taskLanguage].name} Code
                     </label>
                     <textarea
                       rows={4}
-                      placeholder={taskLanguage === 'c' ? '#include <stdio.h>\n\nint main() {\n    // your code\n    return 0;\n}' : 'public class Main {\n    public static void main(String[] args) {\n        // your code\n    }\n}'}
+                      placeholder={LANGUAGE_INFO[taskLanguage].starter}
                       value={taskStarter}
                       onChange={(e) => setTaskStarter(e.target.value)}
                       className="w-full glass-input font-mono text-[11px] resize-none leading-normal"
@@ -2515,13 +2517,13 @@ export default function TeacherAdminDashboard() {
                   </div>
 
                   {/* MULTIPLE TEST CASES BUILDER */}
-                  <div className="border border-slate-900 rounded-lg p-4 space-y-4 bg-slate-950/20 max-h-[250px] overflow-y-auto">
-                    <div className="flex justify-between items-center border-b border-slate-900 pb-2">
-                      <span className="text-[10px] font-bold uppercase tracking-wider text-indigo-400">Coding Test Cases ({codingTestCases.length})</span>
+                  <div className="border border-slate-100 rounded-lg p-4 space-y-4 bg-slate-50/20 max-h-[250px] overflow-y-auto">
+                    <div className="flex justify-between items-center border-b border-slate-100 pb-2">
+                      <span className="text-[10px] font-bold uppercase tracking-wider text-indigo-600">Coding Test Cases ({codingTestCases.length})</span>
                       <button
                         type="button"
                         onClick={addTestCase}
-                        className="inline-flex items-center gap-1 text-[10.5px] text-indigo-400 font-semibold cursor-pointer hover:text-indigo-300"
+                        className="inline-flex items-center gap-1 text-[10.5px] text-indigo-600 font-semibold cursor-pointer hover:text-indigo-700"
                       >
                         <PlusCircle className="h-3.5 w-3.5" /> Add Test Case
                       </button>
@@ -2534,11 +2536,11 @@ export default function TeacherAdminDashboard() {
                     )}
 
                     {codingTestCases.map((tc, tcIdx) => (
-                      <div key={tcIdx} className="grid grid-cols-1 md:grid-cols-2 gap-4 bg-slate-950/40 p-3 rounded border border-slate-900/60 relative">
+                      <div key={tcIdx} className="grid grid-cols-1 md:grid-cols-2 gap-4 bg-slate-50/40 p-3 rounded border border-slate-100/60 relative">
                         <button
                           type="button"
                           onClick={() => removeTestCase(tcIdx)}
-                          className="absolute top-2 right-2 text-slate-650 hover:text-rose-400 cursor-pointer"
+                          className="absolute top-2 right-2 text-slate-650 hover:text-rose-600 cursor-pointer"
                         >
                           <Trash className="h-3.5 w-3.5" />
                         </button>
@@ -2562,18 +2564,18 @@ export default function TeacherAdminDashboard() {
                             placeholder="Expected console output mismatch print..."
                             value={tc.expected}
                             onChange={(e) => handleTestCaseChange(tcIdx, 'expected', e.target.value)}
-                            className="w-full glass-input text-[11px] py-1.5 font-mono text-emerald-400 resize-y leading-normal"
+                            className="w-full glass-input text-[11px] py-1.5 font-mono text-emerald-600 resize-y leading-normal"
                           />
                         </div>
-                        <div className="md:col-span-2 flex items-center gap-2 pt-1 border-t border-slate-900/40">
+                        <div className="md:col-span-2 flex items-center gap-2 pt-1 border-t border-slate-100/40">
                           <input
                             type="checkbox"
                             id={`hidden-tc-${tcIdx}`}
                             checked={tc.isHidden || false}
                             onChange={(e) => handleTestCaseChange(tcIdx, 'isHidden', e.target.checked)}
-                            className="rounded border-slate-805 bg-slate-950 text-indigo-650 focus:ring-indigo-650 h-3.5 w-3.5 cursor-pointer"
+                            className="rounded border-slate-805 bg-slate-50 text-indigo-650 focus:ring-indigo-650 h-3.5 w-3.5 cursor-pointer"
                           />
-                          <label htmlFor={`hidden-tc-${tcIdx}`} className="text-[10px] font-semibold text-slate-500 hover:text-slate-400 cursor-pointer select-none">
+                          <label htmlFor={`hidden-tc-${tcIdx}`} className="text-[10px] font-semibold text-slate-500 hover:text-slate-600 cursor-pointer select-none">
                             Mark as Hidden Test Case (Hides inputs and expected outputs from students)
                           </label>
                         </div>
@@ -2585,7 +2587,7 @@ export default function TeacherAdminDashboard() {
 
               {taskType === 'cloud_lab' && (
                 <div className="space-y-1.5">
-                  <label className="text-[10px] font-bold uppercase tracking-wider text-slate-400">Cloud IDE Configuration Template URL</label>
+                  <label className="text-[10px] font-bold uppercase tracking-wider text-slate-600">Cloud IDE Configuration Template URL</label>
                   <input
                     type="text"
                     required
@@ -2599,18 +2601,18 @@ export default function TeacherAdminDashboard() {
               )}
             </div>
 
-            <div className="flex justify-end gap-3.5 border-t border-slate-850 pt-4 mt-3">
+            <div className="flex justify-end gap-3.5 border-t border-slate-150 pt-4 mt-3">
               <button
                 type="button"
                 onClick={() => setShowTaskModal(false)}
-                className="px-4 py-2 text-xs font-semibold rounded bg-slate-900 hover:bg-slate-850 border border-slate-800 text-slate-300 cursor-pointer"
+                className="px-4 py-2 text-xs font-semibold rounded bg-slate-100 hover:bg-slate-150 border border-slate-200 text-slate-700 cursor-pointer"
               >
                 Cancel
               </button>
               <button
                 type="submit"
                 disabled={savingTask}
-                className="inline-flex items-center gap-1 px-5 py-2 text-xs font-bold rounded bg-indigo-600 hover:bg-indigo-500 text-white cursor-pointer transition-all shadow"
+                className="inline-flex items-center gap-1 px-5 py-2 text-xs font-bold rounded bg-primary hover:bg-primary-hover text-on-primary cursor-pointer transition-all shadow"
               >
                 <Check className="h-3.5 w-3.5" />
                 {savingTask ? 'Saving...' : editingTask ? 'Update Task' : 'Create Task'}
@@ -2622,36 +2624,36 @@ export default function TeacherAdminDashboard() {
 
       {/* MANUAL GRADING REVIEW OVERLAY MODAL (Verify & Wipe Code vs Mark For Review) */}
       {selectedSub && (
-        <div className="fixed inset-0 z-50 bg-slate-950/70 backdrop-blur-sm flex items-center justify-center p-4">
-          <div className="w-full max-w-3xl glass-card border border-indigo-500/20 bg-slate-950 p-6 shadow-2xl relative flex flex-col justify-between max-h-[85vh] overflow-y-auto">
+        <div className="fixed inset-0 z-50 bg-console/60 backdrop-blur-sm flex items-center justify-center p-4">
+          <div className="w-full max-w-3xl glass-card border border-indigo-500/20 bg-slate-50 p-6 shadow-2xl relative flex flex-col justify-between max-h-[85vh] overflow-y-auto">
             <div className="space-y-4">
-              <div className="flex justify-between items-start border-b border-slate-800 pb-3">
+              <div className="flex justify-between items-start border-b border-slate-200 pb-3">
                 <div>
-                  <h2 className="text-base font-bold text-white font-sans">Verify Student Submission</h2>
-                  <p className="text-[11px] text-slate-400 font-light mt-0.5">
-                    Student: <span className="font-semibold text-white">{(selectedSub.profiles || {}).full_name}</span> (Roll: {(selectedSub.profiles || {}).roll_number || 'N/A'} | Year: {(selectedSub.profiles || {}).year || 'N/A'})
+                  <h2 className="text-base font-bold text-slate-900 font-sans">Verify Student Submission</h2>
+                  <p className="text-[11px] text-slate-600 font-light mt-0.5">
+                    Student: <span className="font-semibold text-slate-900">{(selectedSub.profiles || {}).full_name}</span> (Roll: {(selectedSub.profiles || {}).roll_number || 'N/A'} | Year: {(selectedSub.profiles || {}).year || 'N/A'})
                   </p>
                 </div>
                 <button
                   onClick={() => setSelectedSub(null)}
-                  className="text-slate-400 hover:text-white text-xs cursor-pointer"
+                  className="text-slate-600 hover:text-slate-900 text-xs cursor-pointer"
                 >
                   Close [X]
                 </button>
               </div>
 
-              <div className="p-3 bg-slate-900/40 rounded-lg border border-slate-800/80 text-xs">
-                <span className="font-semibold text-indigo-400 uppercase tracking-wide text-[9px] block">
+              <div className="p-3 bg-slate-100/40 rounded-lg border border-slate-200/80 text-xs">
+                <span className="font-semibold text-indigo-600 uppercase tracking-wide text-[9px] block">
                   {(selectedSub.tasks || {}).type}
                 </span>
-                <h4 className="text-white font-bold mt-0.5">{(selectedSub.tasks || {}).title}</h4>
+                <h4 className="text-slate-900 font-bold mt-0.5">{(selectedSub.tasks || {}).title}</h4>
               </div>
 
               {/* Status and score overview banner */}
-              <div className="grid grid-cols-2 gap-4 bg-slate-950 p-3 rounded border border-slate-900 text-xs items-center">
+              <div className="grid grid-cols-2 gap-4 bg-slate-50 p-3 rounded border border-slate-100 text-xs items-center">
                 <div>
                   <span className="text-[9px] text-slate-500 uppercase tracking-wide font-semibold block">Auto-Grading Score</span>
-                  <span className="text-lg font-extrabold text-white">{selectedSub.score}%</span>
+                  <span className="text-lg font-extrabold text-slate-900">{selectedSub.score}%</span>
                 </div>
                 <div>
                   <span className="text-[9px] text-slate-500 uppercase tracking-wide font-semibold block">Evaluation Status</span>
@@ -2662,26 +2664,26 @@ export default function TeacherAdminDashboard() {
               <div className="space-y-1.5">
                 <label className="text-[10px] font-bold uppercase tracking-wider text-slate-500">Submitted Workspace Content</label>
                 {(selectedSub.tasks || {}).type === 'cloud_lab' ? (
-                  <div className="p-4 bg-slate-950/80 rounded-lg border border-slate-900 flex items-center justify-between text-xs">
-                    <span className="font-mono text-slate-300 break-all select-all">{selectedSub.submitted_content}</span>
+                  <div className="p-4 bg-slate-50/80 rounded-lg border border-slate-100 flex items-center justify-between text-xs">
+                    <span className="font-mono text-slate-700 break-all select-all">{selectedSub.submitted_content}</span>
                     <a
                       href={selectedSub.submitted_content}
                       target="_blank"
                       rel="noopener noreferrer"
-                      className="inline-flex items-center gap-1 bg-indigo-600 hover:bg-indigo-500 text-white rounded px-3 py-1 font-semibold text-[10.5px]"
+                      className="inline-flex items-center gap-1 bg-primary hover:bg-primary-hover text-on-primary rounded px-3 py-1 font-semibold text-[10.5px]"
                     >
                       Open Link
                     </a>
                   </div>
                 ) : (
-                  <pre className="p-4 bg-slate-950/80 border border-slate-900 rounded-lg font-mono text-[11px] text-emerald-400 overflow-auto max-h-[200px] select-all leading-normal whitespace-pre">
+                  <pre className="p-4 bg-slate-50/80 border border-slate-100 rounded-lg font-mono text-[11px] text-emerald-600 overflow-auto max-h-[200px] select-all leading-normal whitespace-pre">
                     {selectedSub.submitted_content}
                   </pre>
                 )}
               </div>
 
               <div className="space-y-1.5">
-                <label className="text-[10px] font-bold uppercase tracking-wider text-slate-400">Teacher Comments & Feedback</label>
+                <label className="text-[10px] font-bold uppercase tracking-wider text-slate-600">Teacher Comments & Feedback</label>
                 <textarea
                   placeholder="Provide comments or revision feedback here..."
                   value={reviewFeedback}
@@ -2692,13 +2694,13 @@ export default function TeacherAdminDashboard() {
               </div>
             </div>
 
-            <div className="border-t border-slate-800 pt-4 mt-6 flex justify-between items-center gap-3">
+            <div className="border-t border-slate-200 pt-4 mt-6 flex justify-between items-center gap-3">
               <div>
                 <button
                   type="button"
                   onClick={handleMarkForReview}
                   disabled={savingReview}
-                  className="inline-flex items-center gap-1.5 rounded border border-slate-800 bg-slate-900 hover:bg-slate-850 text-amber-400 px-4 py-2 text-xs font-semibold cursor-pointer transition-all disabled:opacity-50"
+                  className="inline-flex items-center gap-1.5 rounded border border-slate-200 bg-slate-100 hover:bg-slate-150 text-amber-600 px-4 py-2 text-xs font-semibold cursor-pointer transition-all disabled:opacity-50"
                 >
                   <Clock className="h-4 w-4" />
                   Mark for Review
@@ -2709,7 +2711,7 @@ export default function TeacherAdminDashboard() {
                 <button
                   type="button"
                   onClick={() => setSelectedSub(null)}
-                  className="rounded border border-slate-800 bg-slate-900 hover:bg-slate-850 text-slate-300 px-4 py-2 text-xs font-semibold cursor-pointer"
+                  className="rounded border border-slate-200 bg-slate-100 hover:bg-slate-150 text-slate-700 px-4 py-2 text-xs font-semibold cursor-pointer"
                 >
                   Cancel
                 </button>
@@ -2717,7 +2719,7 @@ export default function TeacherAdminDashboard() {
                   type="button"
                   onClick={handleVerifySubmission}
                   disabled={savingReview}
-                  className="inline-flex items-center gap-1.5 rounded bg-emerald-600 hover:bg-emerald-500 disabled:bg-emerald-600/50 text-white px-5 py-2 text-xs font-bold cursor-pointer transition-all shadow"
+                  className="inline-flex items-center gap-1.5 rounded bg-pine hover:bg-pine-hover disabled:opacity-60 text-on-solid px-5 py-2 text-xs font-bold cursor-pointer transition-all shadow"
                 >
                   <Check className="h-4 w-4" />
                   {savingReview ? 'Verifying...' : 'Verify Submission (Wipe Code)'}

@@ -107,7 +107,7 @@ export default function WorkspaceCloudLab({ task, studentId, onSubmitted }: Clou
             href={task.cloud_ide_url || 'https://github.com/codespaces/new?repo=github/codespaces-blank'}
             target="_blank"
             rel="noopener noreferrer"
-            className="flex items-center gap-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white px-5 py-3 text-sm font-bold shadow-md shadow-indigo-200 transition-all cursor-pointer w-full md:w-auto text-center justify-center active:scale-[0.98]"
+            className="flex items-center gap-2 rounded-xl bg-primary hover:bg-primary-hover text-on-primary px-5 py-3 text-sm font-bold shadow-md transition-all cursor-pointer w-full md:w-auto text-center justify-center active:scale-[0.98]"
           >
             Launch Cloud IDE
             <ExternalLink className="h-4 w-4" />
@@ -118,13 +118,13 @@ export default function WorkspaceCloudLab({ task, studentId, onSubmitted }: Clou
       {/* Submission Feedback Messages */}
       {error && (
         <div className="rounded-xl bg-rose-50 border border-rose-200 p-4 flex items-center gap-3 text-sm text-rose-700">
-          <AlertCircle className="h-5 w-5 shrink-0 text-rose-500" />
+          <AlertCircle className="h-5 w-5 shrink-0 text-rose-600" />
           <span>{error}</span>
         </div>
       )}
       {success && (
         <div className="rounded-xl bg-emerald-50 border border-emerald-200 p-4 flex items-center gap-3 text-sm text-emerald-700">
-          <CheckCircle className="h-5 w-5 shrink-0 text-emerald-500" />
+          <CheckCircle className="h-5 w-5 shrink-0 text-emerald-600" />
           <span>Repository submitted successfully. The teaching faculty will review your assignment shortly!</span>
         </div>
       )}
@@ -154,7 +154,7 @@ export default function WorkspaceCloudLab({ task, studentId, onSubmitted }: Clou
           <button
             type="submit"
             disabled={submitting}
-            className="w-full mt-4 flex items-center justify-center gap-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 disabled:bg-indigo-300 py-3 text-sm font-bold text-white transition-all shadow-md shadow-indigo-200 cursor-pointer active:scale-[0.98]"
+            className="w-full mt-4 flex items-center justify-center gap-2 rounded-xl bg-primary hover:bg-primary-hover disabled:bg-indigo-300 py-3 text-sm font-bold text-on-primary transition-all shadow-md cursor-pointer active:scale-[0.98]"
           >
             <Send className="h-4 w-4" />
             {submitting ? 'Submitting Link...' : 'Submit Repository Link'}

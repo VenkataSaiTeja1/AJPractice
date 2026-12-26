@@ -1,8 +1,11 @@
 import { NextResponse } from 'next/server';
 import { supabase } from '@/lib/supabase';
 import { isTaskAssignedToStudent } from '@/lib/task-assignment';
+import { getTaskLanguage } from '@/lib/language';
+import { runOnRunner, RunnerUnavailableError } from '@/lib/runner';
 
 export const dynamic = 'force-dynamic';
+export const maxDuration = 60; // grading may wait for its turn on the runner
 
 // Helper to normalize strings for comparison
 function normalizeString(str: string): string {
@@ -64,29 +67,11 @@ export async function POST(req: Request) {
     // Handle Sandbox Runs (Console Execution only)
     if (isRun) {
       try {
-        const isCLanguage = task.metadata?.language === 'c' || task.year === 1;
-        const endpoint = isCLanguage ? 'run-c' : 'run-java';
-        const compilerUrl = process.env.COMPILER_SERVICE_URL 
-          ? `${process.env.COMPILER_SERVICE_URL.replace(/\/$/, '')}/api/${endpoint}`
-          : `${new URL(req.url).origin}/api/${endpoint}`;
-
-        const runResponse = await fetch(compilerUrl, {
-          method: 'POST',
-          headers: {
-            'Content-Type': 'application/json',
-          },
-          body: JSON.stringify({ 
-            code: submittedContent,
-            stdin: stdin
-          }),
-        });
-
-        if (!runResponse.ok) {
-          const runJavaErr = await runResponse.json().catch(() => ({}));
-          return NextResponse.json({ error: runJavaErr.error || 'Execution failed' }, { status: 500 });
-        }
-
-        const runResult = await runResponse.json();
+        const graded = await runOnRunner(getTaskLanguage(task), submittedContent, [stdin]);
+        const run = graded.compileError !== null
+          ? { stdout: '', stderr: graded.compileError, code: graded.compileCode ?? 1 }
+          : graded.results[0];
+        const runResult = { run };
 
         // Save execution to submissions table as a run log to count towards the 7-execution limit
         const { error: runLogErr } = await supabase
@@ -152,88 +137,49 @@ export async function POST(req: Request) {
         const metadata = task.metadata || {};
         const testCases = metadata.testCases || [];
         
-        const isCLanguage = task.metadata?.language === 'c' || task.year === 1;
-        const endpoint = isCLanguage ? 'run-c' : 'run-java';
-        const compilerUrl = process.env.COMPILER_SERVICE_URL 
-          ? `${process.env.COMPILER_SERVICE_URL.replace(/\/$/, '')}/api/${endpoint}`
-          : `${new URL(req.url).origin}/api/${endpoint}`;
-
         let allPassed = true;
         let gradingFeedback = '';
 
-        if (testCases.length === 0 && !task.expected_output) {
-          // Play-ground / Sandbox mode: No test cases configured. 
-          // Just compile and run once to verify compilation/execution status
-          const runResponse = await fetch(compilerUrl, {
-            method: 'POST',
-            headers: {
-              'Content-Type': 'application/json',
-            },
-            body: JSON.stringify({ 
-              code: submittedContent,
-              stdin: stdin || ''
-            }),
-          });
+        // With no test cases or expected output, just check that the program runs.
+        const isPlayground = testCases.length === 0 && !task.expected_output;
+        const casesToRun = isPlayground
+          ? [{ input: stdin || '' }]
+          : testCases.length > 0 ? testCases : [{ input: '', expected: task.expected_output || '' }];
 
-          if (!runResponse.ok) {
-            const runJavaErr = await runResponse.json().catch(() => ({}));
-            throw new Error(`Execution failed: ${runJavaErr.error || 'Compiler API error'}`);
-          }
+        // Compiled once; every test case runs in a single request.
+        const graded = await runOnRunner(
+          getTaskLanguage(task),
+          submittedContent,
+          casesToRun.map((tc: any) => tc.input || '')
+        );
 
-          const runResult = await runResponse.json();
-          const runOutput = runResult.run || {};
-          const stderr = runOutput.stderr || '';
-
-          if (runOutput.code !== 0 || stderr) {
-            allPassed = false;
-            gradingFeedback = `Compilation/Execution Error:\n${stderr || runOutput.output}`;
-          } else {
-            allPassed = true;
-            gradingFeedback = `Program compiled and executed successfully! (No test cases configured for this task)`;
-          }
+        if (graded.compileError !== null) {
+          allPassed = false;
+          gradingFeedback = `Compilation Error:\n${graded.compileError}`;
         } else {
-          // Traditional Test Cases / Expected Output grading mode
-          let casesToRun = testCases;
-          if (casesToRun.length === 0) {
-            casesToRun = [{ input: '', expected: task.expected_output || '' }];
-          }
+          for (let i = 0; i < casesToRun.length; i++) {
+            const tc = casesToRun[i];
+            const { stdout, stderr, code } = graded.results[i];
+            const testCaseIndex = i + 1;
 
-          let testCaseIndex = 1;
-          for (const tc of casesToRun) {
-            const runResponse = await fetch(compilerUrl, {
-              method: 'POST',
-              headers: {
-                'Content-Type': 'application/json',
-              },
-              body: JSON.stringify({ 
-                code: submittedContent,
-                stdin: tc.input || ''
-              }),
-            });
-
-            if (!runResponse.ok) {
-              const runJavaErr = await runResponse.json().catch(() => ({}));
-              throw new Error(`Test case #${testCaseIndex} failed: ${runJavaErr.error || 'Execution failed'}`);
-            }
-
-            const runResult = await runResponse.json();
-            const runOutput = runResult.run || {};
-            const stdout = runOutput.stdout || '';
-            const stderr = runOutput.stderr || '';
-
-            if (runOutput.code !== 0 || stderr) {
+            if (code !== 0 || stderr) {
               allPassed = false;
-              if (tc.isHidden) {
+              if (isPlayground) {
+                gradingFeedback = `Execution Error:\n${stderr || stdout}`;
+              } else if (tc.isHidden) {
                 gradingFeedback = `Hidden Test Case #${testCaseIndex} Execution Error: The program crashed during execution.`;
               } else {
-                gradingFeedback = `Test Case #${testCaseIndex} Compilation/Execution Error:\n${stderr || runOutput.output}`;
+                gradingFeedback = `Test Case #${testCaseIndex} Execution Error:\n${stderr || stdout}`;
               }
+              break;
+            }
+            if (isPlayground) {
+              gradingFeedback = `Program compiled and executed successfully! (No test cases configured for this task)`;
               break;
             }
 
             const expected = normalizeString(tc.expected || '');
             const actual = normalizeString(stdout);
-
             if (expected !== actual) {
               allPassed = false;
               if (tc.isHidden) {
@@ -243,8 +189,6 @@ export async function POST(req: Request) {
               }
               break;
             }
-
-            testCaseIndex++;
           }
         }
 
@@ -259,6 +203,10 @@ export async function POST(req: Request) {
         }
 
       } catch (err: any) {
+        // A busy or sleeping server must not cost a student marks.
+        if (err instanceof RunnerUnavailableError) {
+          return NextResponse.json({ error: `Your program was NOT graded and no marks were lost. ${err.message}` }, { status: 503 });
+        }
         status = 'failed';
         score = 0;
         feedback = `Auto-grading failed due to compiler execution error: ${err.message}`;
