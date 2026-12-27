@@ -63,15 +63,7 @@ export default function LiveTerminal({ phase, segments, ahead, languageName, rol
                 if (e.key === 'Enter' && !e.nativeEvent.isComposing) { e.preventDefault(); onLine(e.currentTarget.value); e.currentTarget.value = ''; }
                 else if (e.ctrlKey && e.key.toLowerCase() === 'd') { e.preventDefault(); onEof(); }
               }}
-              onPaste={(e) => {
-                // Several pasted lines count as several inputs
-                const text = e.clipboardData.getData('text').replace(/\r\n?/g, '\n');
-                if (!text.includes('\n')) return;
-                e.preventDefault();
-                const lines = (e.currentTarget.value + text).split('\n');
-                e.currentTarget.value = lines.pop() || '';
-                lines.forEach(onLine);
-              }}
+              data-typed-only
               aria-label="Program input"
               autoCapitalize="off" autoComplete="off" autoCorrect="off" spellCheck={false}
               className="bg-transparent outline-none border-none p-0 m-0 text-indigo-700 font-bold caret-emerald-700 w-1/2 min-w-[120px] font-mono text-xs"

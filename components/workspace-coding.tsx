@@ -9,6 +9,7 @@ import RollWatermark from '@/components/roll-watermark';
 import LiveTerminal from '@/components/live-terminal';
 import { getTaskLanguage, LANGUAGE_INFO } from '@/lib/language';
 import { useLiveRun } from '@/lib/use-live-run';
+import { insertedText, looksPasted, useNoClipboard } from '@/lib/no-clipboard';
 import { getGradingPlan, splitFeedback } from '@/lib/submission-output';
 import ProgramRuns from '@/components/program-runs';
 
@@ -61,13 +62,19 @@ export default function WorkspaceCoding({ task, studentId, onSubmitted }: Coding
   const textareaRef = useRef<HTMLTextAreaElement>(null);
   const draftKey = `code-draft:${studentId}:${task.id}`;
 
-  // ── Anti-paste: multi-layer defence including Google Keyboard clipboard ──────
-  // Layer 1: native 'paste' event (Ctrl+V, long-press→Paste, Samsung keyboard)
-  // Layer 2: 'beforeinput' — catches insertFromPaste / insertFromDrop AND
-  //          insertText with large data (Gboard clipboard bar on older Android)
-  // Layer 3: onChange diff guard (ultimate fallback — no matter how the text
-  //          arrived, if >25 chars appear in one event it is treated as a paste)
-  const PASTE_THRESHOLD = 25; // chars added in one input event = paste
+  // ── No copy or paste anywhere on this page ──────────────────────────────────
+  const [clipboardNotice, setClipboardNotice] = useState('');
+  const noticeTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+  const showNotice = (action: 'copy' | 'paste') => {
+    clearTimeout(noticeTimer.current);
+    setClipboardNotice(action === 'paste'
+      ? 'Pasting is not allowed. Please type your program yourself.'
+      : 'Copying is not allowed in the coding exercise.');
+    noticeTimer.current = setTimeout(() => setClipboardNotice(''), 4000);
+  };
+  useNoClipboard(showNotice);
+  useEffect(() => () => clearTimeout(noticeTimer.current), []);
+
   const prevCodeRef = useRef(code);
 
   // Keep prevCodeRef in sync whenever code changes from any external source
@@ -75,49 +82,6 @@ export default function WorkspaceCoding({ task, studentId, onSubmitted }: Coding
     prevCodeRef.current = code;
   }, [code]);
 
-  useEffect(() => {
-    const el = textareaRef.current;
-    if (!el) return;
-
-    const alertPaste = () =>
-      alert('Malpractice Protection: Pasting code is strictly disabled. You must type your solution manually.');
-
-    // Layer 1 — native paste event (desktop Ctrl+V, mobile long-press→Paste)
-    const blockPaste = (e: Event) => {
-      e.preventDefault();
-      e.stopPropagation();
-      e.stopImmediatePropagation();
-      alertPaste();
-    };
-
-    // Layer 2 — beforeinput (fires before DOM changes, preventable)
-    // Gboard clipboard bar often sends insertText with long .data instead of
-    // insertFromPaste, so we also block insertText whose data is suspiciously long.
-    const blockBeforeInput = (e: Event) => {
-      const ie = e as InputEvent;
-      const isPasteType =
-        ie.inputType === 'insertFromPaste' ||
-        ie.inputType === 'insertFromPasteAsQuotation' ||
-        ie.inputType === 'insertFromDrop';
-      const isLongInsert =
-        ie.inputType === 'insertText' && ie.data != null && ie.data.length > PASTE_THRESHOLD;
-      if (isPasteType || isLongInsert) {
-        e.preventDefault();
-        e.stopPropagation();
-        e.stopImmediatePropagation();
-        alertPaste();
-      }
-    };
-
-    // Capture phase: fires before React's synthetic event system
-    el.addEventListener('paste', blockPaste, { capture: true });
-    el.addEventListener('beforeinput', blockBeforeInput, { capture: true });
-
-    return () => {
-      el.removeEventListener('paste', blockPaste, true);
-      el.removeEventListener('beforeinput', blockBeforeInput, true);
-    };
-  }, []);
   const [draftLoaded, setDraftLoaded] = useState(false);
   const [savedAt, setSavedAt] = useState<Date | null>(null);
 
@@ -323,6 +287,13 @@ export default function WorkspaceCoding({ task, studentId, onSubmitted }: Coding
 
   return (
     <div className="flex flex-col gap-4 w-full">
+      <div role="status" className="pointer-events-none fixed inset-x-0 top-20 z-[60] flex justify-center px-4">
+        {clipboardNotice && (
+          <p className="flex items-center gap-2 rounded-xl bg-berry px-4 py-3 text-sm font-semibold text-on-solid shadow-xl">
+            <AlertCircle className="h-4 w-4 shrink-0" /> {clipboardNotice}
+          </p>
+        )}
+      </div>
 
       {/* Mobile Tab Switcher (Visible on small & tablet screens < lg) */}
       <div className="flex lg:hidden rounded-xl bg-slate-200 p-1 border border-slate-300">
@@ -437,42 +408,24 @@ export default function WorkspaceCoding({ task, studentId, onSubmitted }: Coding
               value={code}
               onChange={(e) => {
                 const newValue = e.target.value;
-                // Layer 3 — onChange diff guard: catches any paste that slipped
-                // through event handlers (e.g. Gboard clipboard on older Android
-                // that fires as plain 'input' with no detectable inputType).
-                // If more than PASTE_THRESHOLD chars were added in one event,
-                // it cannot be normal typing — restore the previous value.
-                const charsAdded = newValue.length - prevCodeRef.current.length;
-                if (charsAdded > PASTE_THRESHOLD) {
+                // Last check: some phone keyboards paste as if it were typing. Undo may
+                // bring back a longer piece, but only of code that was typed here before.
+                const { inputType, isTrusted } = e.nativeEvent as InputEvent;
+                const isUndo = inputType === 'historyUndo' || inputType === 'historyRedo';
+                if (!isTrusted || (!isUndo && looksPasted(insertedText(prevCodeRef.current, newValue)))) {
                   e.target.value = prevCodeRef.current; // reset DOM value immediately
                   setCode(prevCodeRef.current);
-                  alert('Malpractice Protection: Pasting code is strictly disabled. You must type your solution manually.');
+                  showNotice('paste');
                   return;
                 }
                 prevCodeRef.current = newValue;
                 setCode(newValue);
               }}
               onScroll={handleScroll}
-              onPaste={(e) => {
-                e.preventDefault();
-                e.nativeEvent.stopImmediatePropagation();
-                alert("Malpractice Protection: Pasting code is strictly disabled. You must type your solution manually.");
-              }}
-              onDrop={(e) => {
-                e.preventDefault();
-                alert("Malpractice Protection: Dropping code is disabled. You must type your solution manually.");
-              }}
-              onCopy={(e) => {
-                e.preventDefault();
-                alert("Malpractice Protection: Copying code from the sandbox is disabled.");
-              }}
-              onCut={(e) => {
-                e.preventDefault();
-                alert("Malpractice Protection: Cutting code is disabled.");
-              }}
-              onContextMenu={(e) => {
-                e.preventDefault();
-              }}
+              data-typed-only
+              autoComplete="off"
+              autoCorrect="off"
+              autoCapitalize="off"
               disabled={limitReached}
               className="flex-1 min-w-0 w-full h-full p-3 bg-transparent text-slate-900 font-mono text-xs sm:text-sm leading-6 outline-none border-none resize-none overflow-auto whitespace-pre tab-size-4 disabled:cursor-not-allowed relative z-10"
               style={{ tabSize: 4 }}
