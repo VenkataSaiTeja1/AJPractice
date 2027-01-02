@@ -7,6 +7,8 @@ import {
 } from 'lucide-react';
 
 interface AiTutorDrawerProps {
+  isOpen: boolean;
+  onOpenChange: (open: boolean) => void;
   currentCode?: string;
   language?: string;
   errorOutput?: string;
@@ -25,6 +27,8 @@ interface ChatMessage {
 }
 
 export default function AiTutorDrawer({
+  isOpen,
+  onOpenChange,
   currentCode = '',
   language = 'c',
   errorOutput = '',
@@ -34,7 +38,6 @@ export default function AiTutorDrawer({
 }: AiTutorDrawerProps) {
   const subject = language === 'python' ? 'Python' : language === 'java' ? 'Java' : 'C & Data Structures';
   const topics = language === 'python' ? 'lists, functions, loops' : language === 'java' ? 'classes, objects, loops' : 'pointers, memory, loops';
-  const [isOpen, setIsOpen] = useState(false);
   const [messages, setMessages] = useState<ChatMessage[]>([
     {
       id: 'welcome',
@@ -60,7 +63,7 @@ export default function AiTutorDrawer({
   // Handle external trigger (e.g. student clicks "Explain Error with AI" in workspace)
   useEffect(() => {
     if (triggerExplanation) {
-      setIsOpen(true);
+      onOpenChange(true);
       sendAnalysisRequest('Explain why my code is failing and guide me on how to fix it.');
       if (onExplanationConsumed) {
         onExplanationConsumed();
@@ -133,37 +136,10 @@ export default function AiTutorDrawer({
 
   return (
     <>
-      {/* Floating Trigger Button on bottom-right */}
-      {!isOpen && (
-        <button
-          onClick={() => setIsOpen(true)}
-          className="fixed bottom-6 right-6 z-50 flex items-center gap-2.5 px-4 py-3 rounded-full border border-emerald-500/40 bg-panel/95 text-slate-900 shadow-2xl backdrop-blur-xl transition-all duration-300 hover:scale-105 active:scale-95 hover:border-emerald-600 group cursor-pointer"
-          style={{
-            boxShadow: 'var(--shadow)'
-          }}
-        >
-          <div className="relative">
-            <Bot className="h-5 w-5 text-emerald-600 group-hover:rotate-12 transition-transform" />
-            <span className="absolute -top-1 -right-1 flex h-2 w-2">
-              <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-cyan-600 opacity-75" />
-              <span className="relative inline-flex rounded-full h-2 w-2 bg-emerald-500" />
-            </span>
-          </div>
-          <span className="text-xs font-mono font-bold tracking-wider text-emerald-700 uppercase">
-            AI Code Tutor
-          </span>
-          {errorOutput && (
-            <span className="text-[10px] font-mono bg-rose-500/20 text-rose-700 border border-rose-500/40 px-1.5 py-0.5 rounded-full animate-pulse">
-              Error detected
-            </span>
-          )}
-        </button>
-      )}
-
       {/* Slide-out Drawer Panel */}
       {isOpen && (
         <div
-          className="fixed bottom-4 right-4 z-50 w-[95vw] sm:w-[440px] h-[580px] max-h-[85vh] flex flex-col rounded-2xl border border-emerald-500/40 bg-panel/95 shadow-2xl backdrop-blur-2xl text-slate-900 overflow-hidden"
+          className="fixed bottom-0 right-0 z-[55] w-full h-[75dvh] sm:bottom-4 sm:right-4 sm:w-[440px] sm:h-[580px] sm:max-h-[85dvh] flex flex-col rounded-t-2xl sm:rounded-2xl border border-emerald-500/40 bg-panel/95 shadow-2xl backdrop-blur-2xl text-slate-900 overflow-hidden"
           style={{
             boxShadow: 'var(--shadow)'
           }}
@@ -190,8 +166,9 @@ export default function AiTutorDrawer({
 
             <div className="flex items-center gap-1">
               <button
-                onClick={() => setIsOpen(false)}
-                className="p-1.5 rounded-lg text-slate-600 hover:text-slate-900 hover:bg-slate-200/60 transition-colors cursor-pointer"
+                onClick={() => onOpenChange(false)}
+                aria-label="Close AI tutor"
+                className="p-3 sm:p-1.5 rounded-lg text-slate-600 hover:text-slate-900 hover:bg-slate-200/60 transition-colors cursor-pointer"
                 title="Close Tutor"
               >
                 <X className="h-4 w-4" />
@@ -259,7 +236,8 @@ export default function AiTutorDrawer({
                       if (line.startsWith('• ') || line.startsWith('- ')) {
                         return <div key={idx} className="pl-2 text-cyan-800">{line}</div>;
                       }
-                      return <p key={idx}>{line}</p>;
+                      // **words** are shown in bold
+                      return <p key={idx}>{line.split('**').map((part, i) => (i % 2 ? <strong key={i}>{part}</strong> : part))}</p>;
                     })}
                   </div>
 
@@ -298,7 +276,7 @@ export default function AiTutorDrawer({
               onChange={(e) => setInputText(e.target.value)}
               placeholder="Ask a question about your code..."
               disabled={isLoading}
-              className="flex-1 bg-inset border border-slate-300 rounded-xl px-3.5 py-2.5 text-xs font-mono text-slate-900 placeholder-slate-500 focus:outline-none focus:border-emerald-600 focus:ring-1 focus:ring-emerald-600/30 transition-all disabled:opacity-50"
+              className="flex-1 min-w-0 bg-inset border border-slate-300 rounded-xl px-3.5 py-2.5 text-xs font-mono text-slate-900 placeholder-slate-500 focus:outline-none focus:border-emerald-600 focus:ring-1 focus:ring-emerald-600/30 transition-all disabled:opacity-50"
             />
             <button
               type="submit"

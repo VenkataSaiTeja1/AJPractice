@@ -1,7 +1,7 @@
 'use client';
 
 import React, { useState, useEffect, useRef } from 'react';
-import { Play, Square, Send, RefreshCw, Clock, Terminal, CheckCircle2, XCircle, AlertCircle, FileCode, Code2, Sparkles } from 'lucide-react';
+import { Play, Square, Send, RefreshCw, Bot, Clock, Terminal, CheckCircle2, XCircle, AlertCircle, FileCode, Code2, Sparkles } from 'lucide-react';
 import confetti from 'canvas-confetti';
 import { supabase } from '@/lib/supabase';
 import AiTutorDrawer from '@/components/ai-tutor-drawer';
@@ -50,6 +50,7 @@ export default function WorkspaceCoding({ task, studentId, onSubmitted }: Coding
   const [rollNumber, setRollNumber] = useState('');
   const [resetConfirm, setResetConfirm] = useState(false);
   const [triggerAiExplanation, setTriggerAiExplanation] = useState(false);
+  const [tutorOpen, setTutorOpen] = useState(false);
 
   // Wake the runner as soon as the exercise opens, so the first run is quick.
   useEffect(() => {
@@ -306,7 +307,7 @@ export default function WorkspaceCoding({ task, studentId, onSubmitted }: Coding
               : 'text-slate-600 hover:text-slate-900'
           }`}
         >
-          <FileCode className="h-3.5 w-3.5" /> Code Editor ({fileName})
+          <FileCode className="h-3.5 w-3.5" /> Code
         </button>
         <button
           type="button"
@@ -317,14 +318,22 @@ export default function WorkspaceCoding({ task, studentId, onSubmitted }: Coding
               : 'text-slate-600 hover:text-slate-900'
           }`}
         >
-          <Terminal className="h-3.5 w-3.5" /> Console & Result {running && '⏳'}
+          <Terminal className="h-3.5 w-3.5" /> Output {running && '⏳'}
+        </button>
+        <button
+          type="button"
+          onClick={() => setTutorOpen(true)}
+          className="relative flex-1 py-2.5 text-xs font-bold rounded-lg flex items-center justify-center gap-1.5 text-emerald-700 hover:bg-white/60"
+        >
+          <Bot className="h-4 w-4" /> AI Tutor
+          {consoleError && <span className="absolute right-2 top-1.5 h-2 w-2 rounded-full bg-rose-500" title="Error detected" />}
         </button>
       </div>
 
       <div className="flex flex-col lg:flex-row gap-6 items-stretch w-full">
         
         {/* Code Editor Column */}
-        <div className={`flex h-[72vh] max-h-[820px] min-h-[560px] flex-col bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden relative w-full lg:w-1/2 lg:min-w-[30%] lg:max-w-[70%] lg:resize-x ${
+        <div className={`flex h-[72svh] max-h-[820px] min-h-[440px] lg:min-h-[560px] flex-col bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden relative w-full lg:w-1/2 lg:min-w-[30%] lg:max-w-[70%] lg:resize-x ${
           mobileTab === 'editor' ? 'flex' : 'hidden lg:flex'
         }`}>
           
@@ -340,9 +349,9 @@ export default function WorkspaceCoding({ task, studentId, onSubmitted }: Coding
               </span>
             </div>
             
-            <div className="flex items-center gap-2 sm:gap-3 shrink-0">
+            <div className="flex items-center gap-2 2xl:gap-3 shrink-0">
               {savedAt && (
-                <span className="hidden sm:inline text-[10px] text-slate-500">
+                <span className="hidden sm:inline lg:hidden 2xl:inline text-[10px] text-slate-500">
                   Auto-saved {savedAt.toLocaleTimeString()}
                 </span>
               )}
@@ -351,6 +360,16 @@ export default function WorkspaceCoding({ task, studentId, onSubmitted }: Coding
                 <span className="text-slate-500">Runs:</span>
                 <span className="text-indigo-600 font-bold">{executionCount}</span>
               </div>
+
+              {/* AI tutor: in the toolbar, so it never covers Run or Submit */}
+              <button
+                type="button"
+                onClick={() => setTutorOpen(true)}
+                className="hidden lg:flex items-center gap-1.5 rounded-lg border border-emerald-300 bg-emerald-50 px-2.5 py-1 text-xs font-bold text-emerald-700 hover:bg-emerald-100 cursor-pointer"
+              >
+                <Bot className="h-3.5 w-3.5" /> AI Tutor
+                {consoleError && <span className="h-2 w-2 rounded-full bg-rose-500" title="Error detected" />}
+              </button>
 
               {/* Reset Button */}
               <button
@@ -363,7 +382,7 @@ export default function WorkspaceCoding({ task, studentId, onSubmitted }: Coding
                 }`}
               >
                 <RefreshCw className={`h-3 w-3 ${resetConfirm ? 'animate-spin' : ''}`} />
-                <span className="hidden sm:inline">{resetConfirm ? 'Confirm Reset?' : 'Reset'}</span>
+                <span>{resetConfirm ? 'Erase code?' : 'Reset'}</span>
               </button>
             </div>
           </div>
@@ -378,8 +397,9 @@ export default function WorkspaceCoding({ task, studentId, onSubmitted }: Coding
               <button
                 key={sym}
                 type="button"
+                onMouseDown={(e) => e.preventDefault()} // keeps the phone keyboard open
                 onClick={() => insertSymbol(sym)}
-                className="h-7 min-w-[28px] px-2 rounded-md bg-white hover:bg-indigo-50 text-slate-800 text-xs font-mono font-bold border border-slate-300 shadow-2xs hover:border-indigo-400 hover:text-indigo-600 transition-all shrink-0 active:scale-95 cursor-pointer"
+                className="h-9 min-w-[36px] lg:h-7 lg:min-w-[28px] px-2 rounded-md bg-white hover:bg-indigo-50 text-slate-800 text-xs font-mono font-bold border border-slate-300 shadow-2xs hover:border-indigo-400 hover:text-indigo-600 transition-all shrink-0 active:scale-95 cursor-pointer"
                 title={`Insert ${sym}`}
               >
                 {sym}
@@ -435,11 +455,11 @@ export default function WorkspaceCoding({ task, studentId, onSubmitted }: Coding
           </div>
 
           {/* Editor Bottom Actions */}
-          <div className="bg-slate-50 px-4 py-3 border-t border-slate-200 flex justify-between items-center">
+          <div className="bg-slate-50 px-3 sm:px-4 py-3 border-t border-slate-200 flex justify-between items-center gap-3">
             <button
               onClick={running ? liveRun.stop : handleRunCode}
               disabled={submitting || limitReached}
-              className="flex items-center gap-1.5 rounded-xl bg-white border border-slate-300 hover:border-slate-400 px-4 py-2 text-xs font-bold text-slate-700 transition-all shadow-xs cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
+              className="max-lg:flex-1 max-lg:min-h-11 flex items-center justify-center gap-1.5 rounded-xl bg-white border border-slate-300 hover:border-slate-400 px-4 py-2 text-sm lg:text-xs font-bold text-slate-700 transition-all shadow-xs cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
             >
               {running
                 ? <><Square className="h-3.5 w-3.5 text-rose-600 fill-rose-600" /> Stop</>
@@ -449,10 +469,10 @@ export default function WorkspaceCoding({ task, studentId, onSubmitted }: Coding
             <button
               onClick={handleSubmitCode}
               disabled={running || submitting || limitReached}
-              className="flex items-center gap-1.5 rounded-xl bg-primary hover:bg-primary-hover disabled:opacity-60 px-5 py-2 text-xs font-bold text-on-primary transition-all shadow-md cursor-pointer disabled:cursor-not-allowed active:scale-[0.98]"
+              className="max-lg:flex-1 max-lg:min-h-11 flex items-center justify-center gap-1.5 rounded-xl bg-primary hover:bg-primary-hover disabled:opacity-60 px-4 lg:px-5 py-2 text-sm lg:text-xs font-bold text-on-primary transition-all shadow-md cursor-pointer disabled:cursor-not-allowed active:scale-[0.98]"
             >
               <Send className="h-3.5 w-3.5" />
-              {submitting ? 'Checking test cases...' : 'Submit Program'}
+              {submitting ? 'Checking...' : 'Submit Program'}
             </button>
           </div>
         </div>
@@ -627,8 +647,10 @@ export default function WorkspaceCoding({ task, studentId, onSubmitted }: Coding
 
       </div>
 
-      {/* Floating AI Code Tutor Drawer */}
+      {/* AI Code Tutor panel */}
       <AiTutorDrawer
+        isOpen={tutorOpen}
+        onOpenChange={setTutorOpen}
         currentCode={code}
         language={language}
         errorOutput={consoleError}

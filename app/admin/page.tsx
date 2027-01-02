@@ -7,6 +7,7 @@ import { LANGUAGE_INFO, type Language } from '@/lib/language';
 import { joinFeedback, splitFeedback } from '@/lib/submission-output';
 import ProgramRuns from '@/components/program-runs';
 import { fetchAll } from '@/lib/fetch-all';
+import { getAnswer, withAnswerKeys, withUniqueIds } from '@/lib/quiz';
 import AllTasksProgress from '@/components/all-tasks-progress';
 import { getStudentAssignment, isInSection, isTaskAssignedToStudent, isTaskForSection } from '@/lib/task-assignment';
 import { 
@@ -148,7 +149,7 @@ export default function TeacherAdminDashboard() {
     const currentTask = tasks.find(t => t.id === selectedMonitorTaskId);
     if (!currentTask || currentTask.type !== 'quiz') return null;
 
-    const questions = currentTask.metadata?.questions || [];
+    const questions = withAnswerKeys(currentTask.metadata?.questions);
     const taskSubs = quizAnswers.filter(s => s.task_id === selectedMonitorTaskId);
 
     // Parse submitted_content for each submission
@@ -165,19 +166,19 @@ export default function TeacherAdminDashboard() {
       let totalAnswers = 0;
 
       parsedSubmissions.forEach(answers => {
-        const selected = answers[q.id];
+        const selected = getAnswer(answers, q);
         if (selected !== undefined && selected >= 0 && selected < 4) {
           optionCounts[selected]++;
           totalAnswers++;
         }
       });
 
-      const correctCount = optionCounts[q.correctOption] || 0;
+      const correctCount = optionCounts[Number(q.correctOption)] || 0;
       const incorrectCount = totalAnswers - correctCount;
       const correctPercent = totalAnswers > 0 ? Math.round((correctCount / totalAnswers) * 100) : 0;
 
       return {
-        questionId: q.id,
+        questionId: q.key,
         questionText: q.question,
         options: q.options || [],
         correctOption: q.correctOption,
@@ -569,10 +570,10 @@ export default function TeacherAdminDashboard() {
   };
 
   const addQuizQuestion = () => {
-    setQuizQuestions(prev => [
+    setQuizQuestions(prev => withUniqueIds([
       ...prev,
-      { id: `q${prev.length + 1}`, question: '', options: ['', '', '', ''], correctOption: 0 }
-    ]);
+      { id: '', question: '', options: ['', '', '', ''], correctOption: 0 }
+    ]));
   };
 
   const removeQuizQuestion = (index: number) => {
@@ -613,7 +614,7 @@ export default function TeacherAdminDashboard() {
       };
 
       if (taskType === 'quiz') {
-        payload.metadata = { questions: quizQuestions, year: taskYear, section: taskSection };
+        payload.metadata = { questions: withUniqueIds(quizQuestions), year: taskYear, section: taskSection };
         payload.starter_code = null;
         payload.expected_output = null;
         payload.cloud_ide_url = null;
@@ -861,7 +862,7 @@ export default function TeacherAdminDashboard() {
           }
 
           importedQuestions.push({
-            id: `q${quizQuestions.length + importedQuestions.length + 1}`,
+            id: '',
             question: questionText,
             options: [optA, optB, optC, optD],
             correctOption: correctOption - 1
@@ -870,8 +871,7 @@ export default function TeacherAdminDashboard() {
 
         setQuizQuestions(prev => {
           const cleanedPrev = prev.filter(q => q.question.trim() !== '');
-          const merged = [...cleanedPrev, ...importedQuestions];
-          return merged.map((q, idx) => ({ ...q, id: `q${idx + 1}` }));
+          return withUniqueIds([...cleanedPrev, ...importedQuestions]);
         });
 
         alert(`Imported ${importedQuestions.length} questions successfully!${skippedRowsCount > 0 ? `\n(Skipped ${skippedRowsCount} rows due to invalid correct answer option)` : ''}`);
@@ -2461,10 +2461,10 @@ export default function TeacherAdminDashboard() {
 
                       <div className="space-y-1.5">
                         <label className="text-[9px] font-semibold uppercase text-slate-500">Question {qIdx + 1}</label>
-                        <input
-                          type="text"
+                        <textarea
+                          rows={2}
                           required
-                          placeholder="Type question content..."
+                          placeholder="Type the question. Press Enter for a new line, for example to add code."
                           value={q.question}
                           onChange={(e) => handleQuizQuestionChange(qIdx, 'question', e.target.value)}
                           className="w-full glass-input text-[11px] py-1.5"

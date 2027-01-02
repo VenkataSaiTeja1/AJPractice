@@ -1,9 +1,10 @@
 'use client';
 
-import React, { useState, useEffect, useMemo } from 'react';
+import React, { useState, useEffect, useMemo, useRef } from 'react';
 import { HelpCircle, AlertCircle, CheckCircle, XCircle, ChevronRight, ChevronLeft, Send, Trophy, Target, Zap } from 'lucide-react';
 import confetti from 'canvas-confetti';
 import { supabase } from '@/lib/supabase';
+import { getAnswer, isCorrectAnswer, withAnswerKeys } from '@/lib/quiz';
 
 interface QuizProps {
   task: any;
@@ -27,7 +28,7 @@ function seededShuffle<T>(array: T[], seed: string): T[] {
   };
   // Fisher-Yates shuffle
   for (let i = shuffled.length - 1; i > 0; i--) {
-    const j = Math.floor(nextRandom() * (i + 1));
+    const j = Math.min(i, Math.floor(nextRandom() * (i + 1)));
     [shuffled[i], shuffled[j]] = [shuffled[j], shuffled[i]];
   }
   return shuffled;
@@ -36,9 +37,9 @@ function seededShuffle<T>(array: T[], seed: string): T[] {
 const OPTION_LABELS = ['A', 'B', 'C', 'D', 'E', 'F'];
 
 export default function WorkspaceQuiz({ task, studentId, submissions = [], onSubmitted }: QuizProps) {
-  const metadata = task.metadata || {};
-  const questions = metadata.questions || [];
-  
+  const questions = task.metadata?.questions;
+  const draftKey = `quiz-draft:${studentId}:${task.id}`;
+
   const [selectedAnswers, setSelectedAnswers] = useState<{ [key: string]: number }>({});
   const [submitting, setSubmitting] = useState(false);
   const [result, setResult] = useState<any>(null);
@@ -46,10 +47,11 @@ export default function WorkspaceQuiz({ task, studentId, submissions = [], onSub
   const [rollNumber, setRollNumber] = useState('');
   const [currentIndex, setCurrentIndex] = useState(0);
   const [showConfirmSubmit, setShowConfirmSubmit] = useState(false);
+  const sending = useRef(false); // stops a double tap from sending the quiz twice
 
   // Shuffle questions deterministically per student
   const shuffledQuestions = useMemo(
-    () => seededShuffle(questions, studentId),
+    () => seededShuffle(withAnswerKeys(questions), studentId),
     [questions, studentId]
   );
 
@@ -74,42 +76,51 @@ export default function WorkspaceQuiz({ task, studentId, submissions = [], onSub
     }
   }, [studentId]);
 
-  // Load previous submission if it exists
+  // Show the earlier submission, or bring back answers kept on this device
   useEffect(() => {
     const previousSubmission = submissions.length > 0 ? submissions[0] : null;
-    if (previousSubmission) {
-      try {
-        const answers = JSON.parse(previousSubmission.submitted_content);
-        setSelectedAnswers(answers);
-        setResult(previousSubmission);
-      } catch (e) {
-        console.error('Failed to parse previous answers:', e);
-      }
+    let saved: any = null;
+    try {
+      saved = JSON.parse(previousSubmission ? previousSubmission.submitted_content : localStorage.getItem(draftKey) || 'null');
+    } catch (e) {
+      console.error('Failed to read saved answers:', e);
     }
-  }, [submissions]);
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    if (saved && typeof saved === 'object') setSelectedAnswers(saved);
+    if (previousSubmission) setResult(previousSubmission);
+  }, [submissions, draftKey]);
 
-  const handleSelectOption = (questionId: string, optionIndex: number) => {
-    if (result) return;
-    setSelectedAnswers(prev => ({
-      ...prev,
-      [questionId]: optionIndex
-    }));
+  const handleSelectOption = (questionKey: string, optionIndex: number) => {
+    if (result || sending.current) return;
+    setError('');
+    const answers = { ...selectedAnswers, [questionKey]: optionIndex };
+    setSelectedAnswers(answers);
+    // Kept on the device, so a refresh, a phone call or a closed tab loses nothing
+    try { localStorage.setItem(draftKey, JSON.stringify(answers)); } catch { /* storage is full or off */ }
   };
 
-  const answeredCount = shuffledQuestions.filter((q: any) => selectedAnswers[q.id] !== undefined).length;
+  const answeredCount = shuffledQuestions.filter((q: any) => selectedAnswers[q.key] !== undefined).length;
   const totalCount = shuffledQuestions.length;
   const progressPercent = totalCount > 0 ? Math.round((answeredCount / totalCount) * 100) : 0;
 
-  const handleSubmit = async () => {
-    if (shuffledQuestions.some((q: any) => selectedAnswers[q.id] === undefined)) {
-      setError('Please answer all questions before submitting.');
-      setShowConfirmSubmit(false);
+  // Opens the confirmation, or goes to the first question without an answer
+  const handleReview = () => {
+    const missing = shuffledQuestions.findIndex((q: any) => selectedAnswers[q.key] === undefined);
+    if (missing >= 0) {
+      const left = totalCount - answeredCount;
+      setCurrentIndex(missing);
+      setError(`${left} ${left === 1 ? 'question is' : 'questions are'} not answered yet. Answer question ${missing + 1} to continue.`);
       return;
     }
+    setError('');
+    setShowConfirmSubmit(true);
+  };
 
+  const handleSubmit = async () => {
+    if (sending.current) return;
+    sending.current = true;
     setError('');
     setSubmitting(true);
-    setShowConfirmSubmit(false);
 
     try {
       const response = await fetch('/api/submissions', {
@@ -129,7 +140,10 @@ export default function WorkspaceQuiz({ task, studentId, submissions = [], onSub
       }
       
       if (data.success) {
+        setShowConfirmSubmit(false);
         setResult(data.submission);
+        try { localStorage.removeItem(draftKey); } catch { /* nothing to remove */ }
+        window.scrollTo({ top: 0 });
         if (data.submission.status === 'passed') {
           confetti({
             particleCount: 120,
@@ -142,8 +156,12 @@ export default function WorkspaceQuiz({ task, studentId, submissions = [], onSub
         setError(data.error || 'Submission grading failed.');
       }
     } catch (err: any) {
-      setError(err.message || 'An error occurred during submission.');
+      // A browser network error has no useful text for students
+      setError(err instanceof TypeError
+        ? 'No internet connection. Your answers are safe on this device. Check your network and press Submit again.'
+        : err.message || 'The quiz could not be submitted. Your answers are safe. Please try again.');
     } finally {
+      sending.current = false;
       setSubmitting(false);
     }
   };
@@ -159,10 +177,9 @@ export default function WorkspaceQuiz({ task, studentId, submissions = [], onSub
 
   return (
     <div 
-      className="space-y-5 select-none"
+      className="flex flex-col gap-4 sm:gap-5 select-none"
       onCopy={(e) => {
         e.preventDefault();
-        alert("Malpractice Protection: Copying quiz questions or content is strictly disabled.");
       }}
       onCut={(e) => {
         e.preventDefault();
@@ -176,7 +193,7 @@ export default function WorkspaceQuiz({ task, studentId, submissions = [], onSub
     >
       
       {/* Quiz Header — Progress + Status */}
-      <div className="bg-white rounded-2xl p-5 sm:p-6 border border-slate-200 shadow-sm">
+      <div className="bg-white rounded-2xl p-4 sm:p-6 border border-slate-200 shadow-sm">
         <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
           <div className="flex items-center gap-3.5">
             <div className="h-11 w-11 rounded-2xl bg-indigo-50 border border-indigo-100 flex items-center justify-center shadow-sm shrink-0">
@@ -196,13 +213,13 @@ export default function WorkspaceQuiz({ task, studentId, submissions = [], onSub
 
           {/* Progress Pill */}
           {!result && (
-            <div className="flex items-center gap-3 shrink-0">
-              <div className="flex items-center gap-2.5 bg-slate-50 rounded-full px-4 py-2 border border-slate-200">
+            <div className="flex items-center gap-3 shrink-0 max-sm:w-full">
+              <div className="flex max-sm:w-full items-center gap-2.5 bg-slate-50 rounded-full px-4 py-2 border border-slate-200">
                 <Target className="h-4 w-4 text-indigo-600" />
                 <span className="text-xs font-semibold text-slate-700">
                   {answeredCount} <span className="text-slate-400">/ {totalCount}</span>
                 </span>
-                <div className="w-20 sm:w-24 h-2 rounded-full bg-slate-200 overflow-hidden">
+                <div className="max-sm:flex-1 sm:w-24 h-2 rounded-full bg-slate-200 overflow-hidden">
                   <div 
                     className="h-full rounded-full bg-primary transition-all duration-500 ease-out"
                     style={{ width: `${progressPercent}%` }}
@@ -229,25 +246,24 @@ export default function WorkspaceQuiz({ task, studentId, submissions = [], onSub
         </div>
       </div>
 
-      {error && (
-        <div className="rounded-xl bg-rose-50 border border-rose-200 p-4 flex items-center gap-3 text-sm text-rose-700">
-          <AlertCircle className="h-5 w-5 shrink-0 text-rose-600" />
-          <span className="font-medium">{error}</span>
-        </div>
+      {totalCount === 0 && (
+        <p className="rounded-2xl border border-slate-200 bg-white p-8 text-center text-sm text-slate-600">This quiz has no questions yet. Please tell your faculty.</p>
       )}
 
       {/* Question Navigation Dots */}
-      {!result && (
-        <div className="bg-white rounded-2xl px-5 py-3.5 border border-slate-200 shadow-sm">
+      {!result && totalCount > 0 && (
+        <div className="max-sm:order-last bg-white rounded-2xl px-4 py-3.5 border border-slate-200 shadow-sm">
           <div className="flex items-center gap-2 flex-wrap justify-center">
             {shuffledQuestions.map((_: any, idx: number) => {
-              const isAnswered = selectedAnswers[(shuffledQuestions[idx] as any).id] !== undefined;
+              const isAnswered = selectedAnswers[(shuffledQuestions[idx] as any).key] !== undefined;
               const isCurrent = idx === currentIndex;
               return (
                 <button
                   key={idx}
+                  type="button"
+                  aria-label={`Question ${idx + 1}${isAnswered ? ', answered' : ''}`}
                   onClick={() => setCurrentIndex(idx)}
-                  className={`h-9 w-9 rounded-xl text-xs font-bold transition-all duration-200 cursor-pointer border ${
+                  className={`h-10 w-10 rounded-xl text-xs font-bold transition-all duration-200 cursor-pointer border ${
                     isCurrent
                       ? 'bg-primary text-on-primary border-indigo-600 shadow-md scale-105 ring-2 ring-indigo-200'
                       : isAnswered
@@ -268,12 +284,12 @@ export default function WorkspaceQuiz({ task, studentId, submissions = [], onSub
         /* REVIEW MODE: Show all questions */
         <div className="space-y-4">
           {shuffledQuestions.map((q: any, index: number) => {
-            const selectedOption = selectedAnswers[q.id];
-            const isCorrect = selectedOption === q.correctOption;
+            const selectedOption = getAnswer(selectedAnswers, q);
+            const isCorrect = isCorrectAnswer(selectedAnswers, q);
             return (
               <div 
-                key={q.id} 
-                className={`bg-white rounded-2xl p-6 border transition-all duration-300 relative overflow-hidden shadow-sm ${
+                key={q.key} 
+                className={`bg-white rounded-2xl p-4 sm:p-6 border transition-all duration-300 relative overflow-hidden shadow-sm ${
                   isCorrect
                     ? 'border-emerald-200 bg-emerald-50/20'
                     : 'border-rose-200 bg-rose-50/20'
@@ -291,7 +307,7 @@ export default function WorkspaceQuiz({ task, studentId, submissions = [], onSub
                   ))}
                 </div>
 
-                <div className="flex items-start gap-4 relative z-10">
+                <div className="flex items-start gap-3 sm:gap-4 relative z-10">
                   <div className={`h-8 w-8 shrink-0 flex items-center justify-center rounded-xl text-xs font-bold border ${
                     isCorrect
                       ? 'bg-emerald-100 text-emerald-800 border-emerald-300'
@@ -299,14 +315,15 @@ export default function WorkspaceQuiz({ task, studentId, submissions = [], onSub
                   }`}>
                     {index + 1}
                   </div>
-                  <div className="space-y-3.5 w-full">
-                    <h4 className="text-base font-semibold text-slate-900 leading-relaxed">
+                  <div className="space-y-3.5 w-full min-w-0">
+                    <h4 className="text-base font-semibold text-slate-900 leading-relaxed whitespace-pre-wrap break-words">
                       {q.question}
                     </h4>
                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
                       {q.options.map((option: string, optIndex: number) => {
                         const isSelected = selectedOption === optIndex;
-                        const isOptionCorrect = q.correctOption === optIndex;
+                        const isOptionCorrect = Number(q.correctOption) === optIndex;
+                        if (!String(option ?? '').trim()) return null;
                         
                         let optionStyle = 'bg-slate-50 border-slate-200 text-slate-600 opacity-60';
                         if (isSelected && isOptionCorrect) {
@@ -330,7 +347,7 @@ export default function WorkspaceQuiz({ task, studentId, submissions = [], onSub
                             }`}>
                               {OPTION_LABELS[optIndex]}
                             </span>
-                            <span className="flex-1 leading-snug">{option}</span>
+                            <span className="flex-1 min-w-0 leading-snug whitespace-pre-wrap break-words">{option}</span>
                             {isSelected && isOptionCorrect && <CheckCircle className="h-4.5 w-4.5 text-emerald-600 shrink-0" />}
                             {isSelected && !isOptionCorrect && <XCircle className="h-4.5 w-4.5 text-rose-600 shrink-0" />}
                             {!isSelected && isOptionCorrect && <CheckCircle className="h-4.5 w-4.5 text-emerald-600 shrink-0" />}
@@ -347,7 +364,7 @@ export default function WorkspaceQuiz({ task, studentId, submissions = [], onSub
       ) : (
         /* ACTIVE QUIZ MODE: Show one question at a time */
         currentQ && (
-          <div className="bg-white rounded-2xl p-6 sm:p-8 border border-slate-200 shadow-sm relative overflow-hidden min-h-[360px] flex flex-col justify-between">
+          <div className="bg-white rounded-2xl p-4 sm:p-8 border border-slate-200 shadow-sm relative overflow-hidden sm:min-h-[360px] flex flex-col justify-between">
             
             {/* Anti-OCR Watermark */}
             <div className="absolute inset-0 pointer-events-none select-none overflow-hidden flex flex-wrap gap-x-16 gap-y-12 items-center justify-center p-6 opacity-[0.03]">
@@ -372,20 +389,22 @@ export default function WorkspaceQuiz({ task, studentId, submissions = [], onSub
                 </span>
               </div>
 
-              <h4 className="text-base sm:text-lg font-bold text-slate-900 leading-relaxed mb-6">
+              <h4 className="text-base sm:text-lg font-bold text-slate-900 leading-relaxed mb-6 whitespace-pre-wrap break-words">
                 {currentQ.question}
               </h4>
 
               {/* Options */}
               <div className="grid grid-cols-1 gap-3">
                 {currentQ.options.map((option: string, optIndex: number) => {
-                  const isSelected = selectedAnswers[currentQ.id] === optIndex;
+                  const isSelected = selectedAnswers[currentQ.key] === optIndex;
+                  if (!String(option ?? '').trim()) return null;
                   return (
                     <button
                       key={optIndex}
                       type="button"
-                      onClick={() => handleSelectOption(currentQ.id, optIndex)}
-                      className={`group w-full text-left flex items-center gap-4 px-5 py-3.5 rounded-xl border text-sm transition-all duration-200 cursor-pointer ${
+                      aria-pressed={isSelected}
+                      onClick={() => handleSelectOption(currentQ.key, optIndex)}
+                      className={`group w-full text-left flex items-center gap-3 sm:gap-4 px-4 sm:px-5 py-3.5 rounded-xl border text-sm transition-all duration-200 cursor-pointer ${
                         isSelected
                           ? 'bg-indigo-50/90 border-indigo-500 text-indigo-950 font-semibold shadow-sm ring-1 ring-indigo-200'
                           : 'bg-slate-50/60 border-slate-200 text-slate-700 hover:border-indigo-200 hover:bg-white hover:shadow-sm'
@@ -398,7 +417,7 @@ export default function WorkspaceQuiz({ task, studentId, submissions = [], onSub
                       }`}>
                         {OPTION_LABELS[optIndex]}
                       </span>
-                      <span className="flex-1">{option}</span>
+                      <span className="flex-1 min-w-0 whitespace-pre-wrap break-words">{option}</span>
                       {isSelected && (
                         <div className="h-5 w-5 rounded-full bg-primary flex items-center justify-center shrink-0">
                           <CheckCircle className="h-3.5 w-3.5 text-on-primary" />
@@ -410,34 +429,43 @@ export default function WorkspaceQuiz({ task, studentId, submissions = [], onSub
               </div>
             </div>
 
+            {error && !showConfirmSubmit && (
+              <p role="alert" className="relative z-10 mt-5 flex items-start gap-2 rounded-xl border border-rose-200 bg-rose-50 p-3 text-sm font-medium text-rose-700">
+                <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" /> {error}
+              </p>
+            )}
+
             {/* Navigation Footer */}
-            <div className="relative z-10 flex items-center justify-between mt-8 pt-5 border-t border-slate-100">
+            <div className="relative z-10 mt-6 flex flex-wrap items-center gap-3 border-t border-slate-200 pt-5">
               <button
+                type="button"
                 onClick={goPrev}
                 disabled={currentIndex === 0}
-                className="inline-flex items-center gap-1.5 text-xs font-semibold text-slate-600 hover:text-slate-900 disabled:opacity-30 disabled:cursor-not-allowed transition-colors cursor-pointer px-4 py-2 rounded-xl hover:bg-slate-100"
+                className="max-sm:flex-1 inline-flex min-h-11 items-center justify-center gap-1.5 rounded-xl border border-slate-300 bg-white px-5 text-sm font-semibold text-slate-700 hover:bg-slate-100 disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer"
               >
                 <ChevronLeft className="h-4 w-4" /> Previous
               </button>
-
-              <div className="flex items-center gap-2">
-                {currentIndex === totalCount - 1 && answeredCount === totalCount && !showConfirmSubmit && (
-                  <button
-                    onClick={() => setShowConfirmSubmit(true)}
-                    className="inline-flex items-center gap-2 px-6 py-2.5 rounded-xl bg-primary hover:bg-primary-hover text-on-primary text-xs font-bold transition-all shadow-md cursor-pointer"
-                  >
-                    <Send className="h-3.5 w-3.5" /> Submit Quiz
-                  </button>
-                )}
-              </div>
-
               <button
+                type="button"
                 onClick={goNext}
                 disabled={currentIndex === totalCount - 1}
-                className="inline-flex items-center gap-1.5 text-xs font-semibold text-slate-600 hover:text-slate-900 disabled:opacity-30 disabled:cursor-not-allowed transition-colors cursor-pointer px-4 py-2 rounded-xl hover:bg-slate-100"
+                className={`max-sm:flex-1 inline-flex min-h-11 items-center justify-center gap-1.5 rounded-xl px-5 text-sm font-semibold disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer ${
+                  answeredCount === totalCount || currentIndex === totalCount - 1
+                    ? 'border border-slate-300 bg-white text-slate-700 hover:bg-slate-100'
+                    : 'bg-primary text-on-primary hover:bg-primary-hover'
+                }`}
               >
                 Next <ChevronRight className="h-4 w-4" />
               </button>
+              {(answeredCount === totalCount || currentIndex === totalCount - 1) && (
+                <button
+                  type="button"
+                  onClick={handleReview}
+                  className="w-full sm:ml-auto sm:w-auto inline-flex min-h-11 items-center justify-center gap-2 rounded-xl bg-primary px-6 text-sm font-bold text-on-primary shadow-md hover:bg-primary-hover cursor-pointer"
+                >
+                  <Send className="h-4 w-4" /> Submit Quiz
+                </button>
+              )}
             </div>
           </div>
         )
@@ -445,8 +473,8 @@ export default function WorkspaceQuiz({ task, studentId, submissions = [], onSub
 
       {/* Confirm Submit Modal Overlay */}
       {showConfirmSubmit && !result && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-console/60 backdrop-blur-sm animate-fadeIn">
-          <div className="bg-white rounded-2xl p-6 sm:p-8 border border-slate-200 max-w-md w-full space-y-6 shadow-2xl">
+        <div className="fixed inset-0 z-[60] flex items-center justify-center overflow-y-auto p-4 bg-console/60 backdrop-blur-sm animate-fadeIn">
+          <div className="bg-white rounded-2xl p-5 sm:p-8 border border-slate-200 max-w-md w-full space-y-6 shadow-2xl">
             <div className="flex items-center gap-3.5">
               <div className="h-12 w-12 rounded-2xl bg-indigo-50 border border-indigo-100 flex items-center justify-center text-indigo-600 shrink-0">
                 <Zap className="h-6 w-6" />
@@ -472,17 +500,26 @@ export default function WorkspaceQuiz({ task, studentId, submissions = [], onSub
               </div>
             </div>
 
-            <div className="flex items-center gap-3">
+            {error && (
+              <p role="alert" className="flex items-start gap-2 rounded-xl border border-rose-200 bg-rose-50 p-3 text-sm font-medium text-rose-700">
+                <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" /> {error}
+              </p>
+            )}
+
+            <div className="flex flex-col-reverse sm:flex-row sm:items-center gap-3">
               <button
-                onClick={() => setShowConfirmSubmit(false)}
-                className="flex-1 px-4 py-2.5 rounded-xl border border-slate-200 text-xs font-semibold text-slate-600 hover:bg-slate-50 transition-all cursor-pointer"
+                type="button"
+                disabled={submitting}
+                onClick={() => { setError(''); setShowConfirmSubmit(false); }}
+                className="flex-1 min-h-11 px-4 py-2.5 rounded-xl border border-slate-200 text-xs font-semibold text-slate-600 hover:bg-slate-50 transition-all cursor-pointer"
               >
                 Return to Questions
               </button>
               <button
+                type="button"
                 onClick={handleSubmit}
                 disabled={submitting}
-                className="flex-1 inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-primary hover:bg-primary-hover disabled:opacity-60 text-on-primary text-xs font-bold transition-all shadow-md cursor-pointer"
+                className="flex-1 min-h-11 inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-primary hover:bg-primary-hover disabled:opacity-60 text-on-primary text-xs font-bold transition-all shadow-md cursor-pointer"
               >
                 {submitting ? (
                   <><span className="h-3.5 w-3.5 border-2 border-white/30 border-t-white rounded-full animate-spin" /> Evaluating...</>

@@ -2,6 +2,7 @@ import { NextResponse } from 'next/server';
 import { supabase } from '@/lib/supabase';
 import { isTaskAssignedToStudent } from '@/lib/task-assignment';
 import { getTaskLanguage } from '@/lib/language';
+import { isCorrectAnswer, withAnswerKeys } from '@/lib/quiz';
 import { runOnRunner, RunnerUnavailableError } from '@/lib/runner';
 import { getGradingPlan, joinFeedback, type SavedRun } from '@/lib/submission-output';
 
@@ -48,20 +49,22 @@ export async function POST(req: Request) {
 
     // 2. Enforce 1-attempt limit for quizzes
     if (task.type === 'quiz') {
-      const { count, error: countError } = await supabase
+      const { data: earlier, error: earlierError } = await supabase
         .from('submissions')
-        .select('*', { count: 'exact', head: true })
+        .select('*')
         .eq('student_id', studentId)
-        .eq('task_id', taskId);
+        .eq('task_id', taskId)
+        .order('submitted_at', { ascending: true })
+        .limit(1);
 
-      if (countError) {
-        return NextResponse.json({ error: `Database error checking quiz limits: ${countError.message}` }, { status: 500 });
+      if (earlierError) {
+        return NextResponse.json({ error: `Database error checking quiz limits: ${earlierError.message}` }, { status: 500 });
       }
 
-      if (count !== null && count >= 1) {
-        return NextResponse.json({ 
-          error: 'Quiz already submitted! You are only permitted to attempt this quiz once.' 
-        }, { status: 400 });
+      // Only the first attempt counts. Sending it back also helps a student whose
+      // phone lost the connection after the quiz had already been saved.
+      if (earlier && earlier.length > 0) {
+        return NextResponse.json({ success: true, alreadySubmitted: true, submission: earlier[0] });
       }
     }
 
@@ -107,17 +110,14 @@ export async function POST(req: Request) {
     if (task.type === 'quiz') {
       try {
         const studentAnswers = JSON.parse(submittedContent);
-        const metadata = task.metadata || {};
-        const questions = metadata.questions || [];
+        const questions = withAnswerKeys(task.metadata?.questions);
         
         let correctCount = 0;
         const totalQuestions = questions.length;
 
         if (totalQuestions > 0) {
           questions.forEach((q: any) => {
-            const studentAns = studentAnswers[q.id];
-            const correctAns = q.correctOption;
-            if (studentAns !== undefined && String(studentAns) === String(correctAns)) {
+            if (isCorrectAnswer(studentAnswers, q)) {
               correctCount++;
             }
           });

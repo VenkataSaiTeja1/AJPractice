@@ -489,6 +489,11 @@
 ::-webkit-scrollbar-track { background: transparent; }
 ::-webkit-scrollbar-thumb { background: var(--w-slate-300); border-radius: 9999px; }
 
+/* iPhones zoom the whole page in when a field's text is smaller than 16px */
+@supports (-webkit-touch-callout: none) {
+  input, textarea, select { font-size: 16px !important; }
+}
+
 /* ─── Sai and his clouds ──────────────────── */
 
 :root { --cloud: #ffffff; --cloud-back: #d3e4ef; }
